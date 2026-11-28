@@ -63,22 +63,18 @@ Set `RESEND_API_KEY` (free tier at resend.com) and `EMAIL_FROM`, plus `PUBLIC_UR
 
 ## Deploy on Render (free)
 
-The free plan works for a family game, with two catches. It **sleeps after 15 idle minutes**, so the first person to open the game waits about a minute for it to wake. And **its disk is wiped when it sleeps**, so games are saved in a free Upstash Redis database instead.
+Games are kept in the server's memory (and a scratch file). Render's free plan **sleeps after 15 minutes with no visitors and forgets everything when it does**, so a game only lasts while someone keeps coming back. While anyone has the game open, their phone or laptop checks in every few minutes to keep the server awake. If you later want games to survive overnight, set `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` from a free Upstash Redis database; no code change is needed.
 
-1. **Upstash (saved games):** sign up at upstash.com, create a Redis database (the free tier is plenty), and copy its **REST URL** and **REST token**.
-2. **Caprid (live board and video):** in the Caprid dashboard, pick a Namespace (for example `family`) and create a signing key:
+1. **Caprid (live board and video):** in the Caprid dashboard, pick a Namespace (for example `family`) and create a signing key:
    ```sh
    curl -X POST https://app.caprid.com/v1/namespaces/family/keys \
      -H "Authorization: Bearer $CAPRID_API_KEY" -d '{"label":"playnine"}'
    ```
    Keep the JSON it returns (`{"kid": "...", "k": "..."}`).
-3. **Render:** go to Dashboard → **New → Blueprint**, connect this GitHub repo, and Render reads `render.yaml`. Paste in:
-   - `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`
-   - `CAPRID_NAMESPACE`, and `CAPRID_SIGNING_KEY` (the whole JSON on one line)
-   - optionally `RESEND_API_KEY` and `EMAIL_FROM` for "your turn" emails
-4. Open the `https://play-nine-xxxx.onrender.com` link Render gives you, create a game, and share the link with the family.
+2. **Render:** go to Dashboard → **New → Blueprint**, connect this GitHub repo, and Render reads `render.yaml`. Paste in `CAPRID_NAMESPACE` and `CAPRID_SIGNING_KEY` (the whole JSON on one line). `RESEND_API_KEY` and `EMAIL_FROM` are optional, for "your turn" emails.
+3. Open the `https://play-nine-xxxx.onrender.com` link Render gives you, create a game, and share the link.
 
-Every push to the repo redeploys automatically. The log line `Loaded N game(s) from Upstash Redis` confirms saved games are being read back.
+Every push to the repo redeploys automatically. The first visit after the server has been asleep takes about a minute while it wakes up.
 
 The dealer reaches Caprid over WebSocket (TCP 443), which works on any host. Set `CAPRID_TRANSPORT=quic` to use native QUIC on hosts that allow outbound UDP.
 

@@ -7,11 +7,6 @@ services:
     autoDeploy: true          # redeploys on every push to GitHub
     healthCheckPath: /
     envVars:
-      # Saved games (required on the free plan, whose disk is wiped when it sleeps). Free at upstash.com.
-      - key: UPSTASH_REDIS_REST_URL
-        sync: false
-      - key: UPSTASH_REDIS_REST_TOKEN
-        sync: false
       # Live updates + video. From the Caprid dashboard.
       - key: CAPRID_NAMESPACE
         sync: false

@@ -448,5 +448,7 @@ async function boot() {
   goLive(gameId).catch((e) => console.warn('live updates unavailable', e));
   // Phones suspend background tabs: catch up whenever the game comes back on screen.
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh(); });
+  // Free hosts sleep after ~15 idle minutes and forget the game. While someone has it open, check in every 5.
+  setInterval(() => { if (document.visibilityState === 'visible') refresh(); }, 5 * 60_000);
 }
 boot();
