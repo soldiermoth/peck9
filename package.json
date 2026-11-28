@@ -1,0 +1,29 @@
+{
+  "name": "play-nine-online",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "esbuild src/client/app.ts --bundle --format=esm --splitting --minify --target=es2022 --outdir=public --chunk-names=chunks/[name]-[hash]",
+    "start": "npm run build && tsx src/server.ts",
+    "dev": "npm run build && tsx watch src/server.ts",
+    "test": "tsx --test src/*.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@caprid/moq-media": "^0.6.0",
+    "@caprid/relay": "^0.6.0",
+    "@caprid/relay-quic": "^0.6.0",
+    "@caprid/relay-websocket": "^0.6.0",
+    "jose": "^6.0.0",
+    "tsx": "^4.19.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.6.0"
+  }
+}
