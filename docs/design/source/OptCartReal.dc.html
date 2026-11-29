@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Option B2 · Realistic cart</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700&amp;family=Space+Grotesk:wght@500;700&amp;display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; padding: 16px; display: flex; flex-direction: column; gap: 14px; background: linear-gradient(180deg, #121815 0%, #0a0e0c 100%); color: #f2f5f3; font-family: Inter, system-ui, sans-serif;">
+  <div style="display: flex; align-items: center; gap: 8px; height: 44px;">
+    <div style="flex: 1; display: flex; align-items: baseline; gap: 6px; font-family: 'Space Grotesk', system-ui, sans-serif;"><span style="font-size: 22px; font-weight: 700;">Hole 3</span><span style="font-size: 14px; color: #8b978f;">/ 9</span></div>
+    <button aria-label="Mute microphone" style="width: 44px; height: 44px; border: 0; border-radius: 50%; background: linear-gradient(#232b27, #151b18); box-shadow: inset 0 1px 0 rgba(255,255,255,0.1), 0 2px 4px rgba(0,0,0,0.5); color: #f2f5f3; display: flex; align-items: center; justify-content: center;"><svg viewBox="0 0 24 24" style="width: 18px; height: 18px;" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="2"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path></svg></button>
+    <button style="height: 44px; padding: 0 16px; border: 0; border-radius: 999px; background: linear-gradient(#232b27, #151b18); box-shadow: inset 0 1px 0 rgba(255,255,255,0.1), 0 2px 4px rgba(0,0,0,0.5); color: #f2f5f3; font: inherit; font-weight: 600;">Scores</button>
+  </div>
+
+  <div style="position: relative; width: 358px; height: 350px; border-radius: 24px; overflow: hidden; background: repeating-linear-gradient(90deg, rgba(255,255,255,0.045) 0 44px, rgba(0,0,0,0.05) 44px 88px), radial-gradient(90% 80% at 50% 45%, #3f8f46 0%, #2b6e33 60%, #1c4c23 100%); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.08), inset 0 -30px 60px rgba(0,0,0,0.35), 0 12px 30px rgba(0,0,0,0.5);">
+    <div style="position: absolute; left: 34px; top: 46px; width: 290px; height: 230px; border-radius: 50%; background: radial-gradient(closest-side, #5fb262 0%, #4ea353 80%, rgba(78,163,83,0) 100%);"></div>
+    <svg viewBox="0 0 60 90" style="position: absolute; left: 252px; top: 64px; width: 40px; height: 60px;" aria-hidden="true"><ellipse cx="14" cy="84" rx="9" ry="3.2" fill="#0d1a10"></ellipse><ellipse cx="20" cy="86" rx="16" ry="3" fill="rgba(0,0,0,0.25)"></ellipse><rect x="12.5" y="8" width="3" height="76" rx="1.5" fill="#e8e8e2"></rect><path d="M15.5 9 C30 12 38 8 50 13 C40 17 30 15 15.5 26 Z" fill="#d6332a"></path><path d="M15.5 9 C30 12 38 8 50 13" fill="none" stroke="rgba(255,255,255,0.35)" stroke-width="1"></path></svg>
+    <div style="position: absolute; left: 50%; top: 12px; transform: translateX(-50%);"><dc-import name="CartReal" who="Grandma" color="#b4232a" w="{{ 96 }}" tone="#4a3b32" score="9" hint-size="96px,84px"></dc-import></div>
+    <div style="position: absolute; left: 50%; top: 104px; transform: translateX(-50%);"><dc-import name="CartReal" who="Dad" color="#1e5aa8" w="{{ 184 }}" tone="#2b4060" active="{{ true }}" score="12" hint-size="184px,161px"></dc-import></div>
+    <div style="position: absolute; left: 6px; bottom: 14px;"><dc-import name="CartReal" who="Aunt Jo" color="#6b3fa0" w="{{ 96 }}" tone="#3d3550" muted="{{ true }}" score="19" hint-size="96px,84px"></dc-import></div>
+    <div style="position: absolute; right: 6px; bottom: 14px;"><dc-import name="CartReal" who="Kiddo" color="#c98a12" w="{{ 96 }}" tone="#5a4a2a" live="{{ false }}" score="4" hint-size="96px,84px"></dc-import></div>
+  </div>
+
+  <div style="display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 10px; background: linear-gradient(180deg, #fbf8ee, #ece5d1); color: #1f2a24; box-shadow: 0 1px 0 rgba(255,255,255,0.6) inset, 0 3px 8px rgba(0,0,0,0.45);">
+    <dc-import name="Card3" v="6" w="{{ 34 }}" hint-size="34px,48px"></dc-import>
+    <div style="display: flex; flex-direction: column; gap: 2px; flex: 1;">
+      <div style="font-size: 15px; font-weight: 700;">Dad took the 6 from the discard</div>
+      <div style="font-size: 13px; color: #5d6a62;">Deciding where it goes</div>
+    </div>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 16px; background: repeating-linear-gradient(0deg, rgba(255,255,255,0.02) 0 1px, rgba(0,0,0,0) 1px 3px), linear-gradient(160deg, #1d3a27, #12261a); box-shadow: inset 0 2px 8px rgba(0,0,0,0.6), inset 0 0 0 1px rgba(255,255,255,0.05);">
+    <div style="font-size: 13px; font-weight: 600; color: #a9b8ae;">Dad's cards</div>
+    <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; justify-items: center;">
+      <dc-import name="Card3" v="6" w="{{ 54 }}" hint-size="54px,76px"></dc-import>
+      <dc-import name="Card3" down="{{ true }}" w="{{ 54 }}" hint-size="54px,76px"></dc-import>
+      <dc-import name="Card3" v="-5" w="{{ 54 }}" hint-size="54px,76px"></dc-import>
+      <dc-import name="Card3" down="{{ true }}" w="{{ 54 }}" hint-size="54px,76px"></dc-import>
+      <dc-import name="Card3" down="{{ true }}" w="{{ 54 }}" hint-size="54px,76px"></dc-import>
+      <dc-import name="Card3" v="11" w="{{ 54 }}" hint-size="54px,76px"></dc-import>
+      <dc-import name="Card3" down="{{ true }}" w="{{ 54 }}" hint-size="54px,76px"></dc-import>
+      <dc-import name="Card3" down="{{ true }}" w="{{ 54 }}" hint-size="54px,76px"></dc-import>
+    </div>
+  </div>
+
+  <div style="display: flex; align-items: center; gap: 10px; margin-top: auto; padding: 10px 12px; border-radius: 14px; background: linear-gradient(#1a211d, #121815); box-shadow: inset 0 1px 0 rgba(255,255,255,0.06);">
+    <div style="flex: 1; font-size: 13px; font-weight: 600;">Your cards · showing 7</div>
+    <div style="display: flex; gap: 3px;">
+      <dc-import name="Card3" v="7" w="{{ 20 }}" hint-size="20px,28px"></dc-import>
+      <dc-import name="Card3" v="2" w="{{ 20 }}" hint-size="20px,28px"></dc-import>
+      <dc-import name="Card3" down="{{ true }}" w="{{ 20 }}" hint-size="20px,28px"></dc-import>
+      <dc-import name="Card3" v="0" w="{{ 20 }}" hint-size="20px,28px"></dc-import>
+      <dc-import name="Card3" down="{{ true }}" w="{{ 20 }}" hint-size="20px,28px"></dc-import>
+      <dc-import name="Card3" v="2" w="{{ 20 }}" hint-size="20px,28px"></dc-import>
+      <dc-import name="Card3" down="{{ true }}" w="{{ 20 }}" hint-size="20px,28px"></dc-import>
+      <dc-import name="Card3" v="0" w="{{ 20 }}" hint-size="20px,28px"></dc-import>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

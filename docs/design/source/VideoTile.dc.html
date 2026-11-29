@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Video tile</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700&amp;family=Space+Grotesk:wght@500;700&amp;display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div style="position: relative; width: {{wpx}}; height: {{hpx}}; border-radius: {{radius}}; overflow: hidden; background: {{bg}}; box-shadow: {{ring}}; font-family: Inter, system-ui, sans-serif; color: #f2f5f3;">
+  <sc-if value="{{live}}" hint-placeholder-val="{{ true }}">
+    <svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMax meet" style="position: absolute; left: 0; bottom: 0; width: 100%; height: 86%;" aria-hidden="true">
+      <circle cx="50" cy="44" r="17" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="1.6"></circle>
+      <path d="M17 100 C19 78 32 68 50 68 C68 68 81 78 83 100" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="1.6"></path>
+    </svg>
+  </sc-if>
+  <sc-if value="{{offline}}" hint-placeholder-val="{{ false }}">
+    <div style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-family: 'Space Grotesk', system-ui, sans-serif; font-weight: 700; font-size: {{initialSize}}; color: rgba(255,255,255,0.85);">{{initial}}</div>
+  </sc-if>
+  <sc-if value="{{showName}}" hint-placeholder-val="{{ true }}">
+    <div style="position: absolute; left: 6px; bottom: 6px; display: flex; align-items: center; gap: 4px; padding: 3px 7px; border-radius: 999px; background: rgba(8,12,10,0.62); font-size: {{nameSize}}; font-weight: 600; white-space: nowrap;">
+      <sc-if value="{{muted}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" style="width: 11px; height: 11px;" aria-hidden="true"><path d="M9 5a3 3 0 0 1 6 0v6M5 11a7 7 0 0 0 11 5.7M12 18v3M4 4l16 16" fill="none" stroke="#f87171" stroke-width="2.4" stroke-linecap="round"></path></svg></sc-if>
+      {{name}}
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"who":{"editor":null,"default":"Dad"},"w":{"editor":null,"default":160},"h":{"editor":null,"default":160},"round":{"editor":null,"default":false},"tone":{"editor":null,"default":"#2b3a4a"},"live":{"editor":null,"default":true},"muted":{"editor":null,"default":false},"active":{"editor":null,"default":false},"showName":{"editor":null,"default":true},"$preview":{"width":160,"height":160}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const w = this.props.w ?? 160, h = this.props.h ?? w;
+    const name = this.props.who ?? 'Dad';
+    const live = this.props.live ?? true;
+    const tone = this.props.tone ?? '#2b3a4a';
+    return {
+      wpx: w + 'px', hpx: h + 'px',
+      radius: this.props.round ? '50%' : Math.round(Math.min(w, h) * 0.16) + 'px',
+      bg: live ? 'radial-gradient(120% 90% at 50% 30%, ' + tone + ' 0%, #0d1310 100%)' : tone,
+      ring: this.props.active ? '0 0 0 2px #0b0f0d, 0 0 0 4px #b7f36b' : 'inset 0 0 0 1px rgba(255,255,255,0.08)',
+      live, offline: !live,
+      initial: name.slice(0, 1).toUpperCase(),
+      initialSize: Math.round(Math.min(w, h) * 0.38) + 'px',
+      nameSize: (Math.min(w, h) < 90 ? 10 : 12) + 'px',
+      name, muted: !!this.props.muted,
+      showName: (this.props.showName ?? true) && Math.min(w, h) >= 56,
+    };
+  }
+}
+</script>
+</body>
+</html>

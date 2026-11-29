@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Golf cart, realistic</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700&amp;family=Space+Grotesk:wght@500;700&amp;display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div style="position: relative; width: {{wpx}}; height: {{hpx}}; font-family: Inter, system-ui, sans-serif;">
+  <svg viewBox="0 0 160 140" style="position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible;" aria-hidden="true">
+    <defs>
+      <radialGradient id="crShadow" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="rgba(0,0,0,0.55)"></stop><stop offset="100%" stop-color="rgba(0,0,0,0)"></stop></radialGradient>
+      <radialGradient id="crGlow" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="rgba(253,230,138,0.75)"></stop><stop offset="100%" stop-color="rgba(253,230,138,0)"></stop></radialGradient>
+      <linearGradient id="crRoof" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#ffffff"></stop><stop offset="55%" stop-color="#e9e8e2"></stop><stop offset="100%" stop-color="#b9b7ad"></stop></linearGradient>
+      <linearGradient id="crChrome" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#6b737b"></stop><stop offset="45%" stop-color="#f4f6f8"></stop><stop offset="100%" stop-color="#7d858d"></stop></linearGradient>
+      <linearGradient id="crGloss" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="rgba(255,255,255,0.55)"></stop><stop offset="30%" stop-color="rgba(255,255,255,0.08)"></stop><stop offset="70%" stop-color="rgba(0,0,0,0.05)"></stop><stop offset="100%" stop-color="rgba(0,0,0,0.35)"></stop></linearGradient>
+      <linearGradient id="crTire" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#0b0c0e"></stop><stop offset="50%" stop-color="#2a2d31"></stop><stop offset="100%" stop-color="#0b0c0e"></stop></linearGradient>
+      <radialGradient id="crLamp" cx="40%" cy="35%" r="65%"><stop offset="0%" stop-color="#ffffff"></stop><stop offset="45%" stop-color="#fef3c7"></stop><stop offset="100%" stop-color="#a16207"></stop></radialGradient>
+    </defs>
+    <ellipse cx="80" cy="134" rx="{{glowRx}}" ry="12" fill="url(#crGlow)" opacity="{{glowOpacity}}"></ellipse>
+    <ellipse cx="80" cy="133" rx="74" ry="8" fill="url(#crShadow)"></ellipse>
+    <rect x="18" y="110" width="30" height="22" rx="6" fill="url(#crTire)"></rect>
+    <rect x="112" y="110" width="30" height="22" rx="6" fill="url(#crTire)"></rect>
+    <rect x="20" y="16" width="6" height="70" rx="2" fill="url(#crChrome)"></rect>
+    <rect x="134" y="16" width="6" height="70" rx="2" fill="url(#crChrome)"></rect>
+    <rect x="25" y="19" width="110" height="65" rx="7" fill="#0a0d0c"></rect>
+    <path d="M14 18 Q14 4 30 4 H130 Q146 4 146 18 Q146 22 140 22 H20 Q14 22 14 18 Z" fill="url(#crRoof)"></path>
+    <path d="M18 21 H142" stroke="rgba(0,0,0,0.25)" stroke-width="1.2"></path>
+    <rect x="6" y="80" width="148" height="34" rx="14" fill="{{color}}"></rect>
+    <rect x="6" y="80" width="148" height="34" rx="14" fill="url(#crGloss)"></rect>
+    <path d="M18 83 H142" stroke="rgba(255,255,255,0.7)" stroke-width="1.2" stroke-linecap="round"></path>
+    <circle cx="21" cy="96" r="6.5" fill="url(#crLamp)"></circle>
+    <circle cx="139" cy="96" r="6.5" fill="url(#crLamp)"></circle>
+    <circle cx="21" cy="96" r="6.5" fill="none" stroke="rgba(0,0,0,0.35)" stroke-width="0.8"></circle>
+    <circle cx="139" cy="96" r="6.5" fill="none" stroke="rgba(0,0,0,0.35)" stroke-width="0.8"></circle>
+    <rect x="50" y="91" width="60" height="15" rx="4" fill="#f7f6f0" stroke="rgba(0,0,0,0.25)" stroke-width="0.8"></rect>
+    <rect x="2" y="108" width="156" height="9" rx="4.5" fill="#1c1f22"></rect>
+    <path d="M8 109.6 H152" stroke="rgba(255,255,255,0.22)" stroke-width="1" stroke-linecap="round"></path>
+  </svg>
+  <div style="position: absolute; left: 17.5%; top: 15.6%; width: 65%; height: 42.4%; border-radius: {{videoRadius}}; overflow: hidden;">
+    <dc-import name="VideoTile" who="{{who}}" w="{{tileW}}" h="{{tileH}}" tone="{{tone}}" live="{{live}}" muted="{{muted}}" show-name="{{ false }}" hint-size="104px,59px"></dc-import>
+    <div style="position: absolute; inset: 0; background: linear-gradient(115deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.06) 32%, rgba(255,255,255,0) 33%, rgba(255,255,255,0) 100%); pointer-events: none;"></div>
+  </div>
+  <div style="position: absolute; left: 31.25%; top: 65%; width: 37.5%; height: 10.7%; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: {{plateSize}}; color: #1f2937; letter-spacing: 0.02em; white-space: nowrap; overflow: hidden;">{{who}}</div>
+  <sc-if value="{{hasScore}}" hint-placeholder-val="{{ true }}">
+    <div style="position: absolute; right: -4%; top: -6%; padding: 2px 8px; border-radius: 999px; background: linear-gradient(#1f2622, #0b0f0d); box-shadow: 0 2px 4px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.12); color: #f2f5f3; font-family: 'Space Grotesk', system-ui, sans-serif; font-weight: 700; font-size: {{scoreSize}};">{{score}}</div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"who":{"editor":null,"default":"Dad"},"color":{"editor":"color","default":"#1e5aa8","options":["#1e5aa8","#b4232a","#c98a12","#6b3fa0"]},"w":{"editor":null,"default":160},"tone":{"editor":null,"default":"#2b4060"},"live":{"editor":null,"default":true},"muted":{"editor":null,"default":false},"active":{"editor":null,"default":false},"score":{"editor":null,"default":""},"$preview":{"width":160,"height":140}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const w = this.props.w ?? 160;
+    const h = Math.round(w * 140 / 160);
+    const score = this.props.score ?? '';
+    const active = !!this.props.active;
+    return {
+      wpx: w + 'px', hpx: h + 'px',
+      tileW: Math.round(w * 0.65), tileH: Math.round(h * 0.424),
+      videoRadius: Math.max(3, Math.round(w * 0.03)) + 'px',
+      who: this.props.who ?? 'Dad', color: this.props.color ?? '#1e5aa8', tone: this.props.tone ?? '#2b4060',
+      live: this.props.live ?? true, muted: !!this.props.muted,
+      plateSize: Math.max(8, Math.round(w * 0.07)) + 'px',
+      scoreSize: (w >= 150 ? 13 : 11) + 'px',
+      score, hasScore: score !== '',
+      glowRx: active ? 90 : 0, glowOpacity: active ? 1 : 0,
+    };
+  }
+}
+</script>
+</body>
+</html>

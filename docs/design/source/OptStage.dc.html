@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Option C · Stage</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700&amp;family=Space+Grotesk:wght@500;700&amp;display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; padding: 16px; display: flex; flex-direction: column; gap: 14px; background: #0b0f0d; color: #f2f5f3; font-family: Inter, system-ui, sans-serif;">
+  <div style="display: flex; align-items: center; gap: 8px; height: 44px;">
+    <div style="flex: 1; display: flex; align-items: baseline; gap: 6px; font-family: 'Space Grotesk', system-ui, sans-serif;"><span style="font-size: 22px; font-weight: 700;">Hole 3</span><span style="font-size: 14px; color: #8b978f;">/ 9</span></div>
+    <button aria-label="Mute microphone" style="width: 44px; height: 44px; border: 0; border-radius: 50%; background: #18201c; color: #f2f5f3; display: flex; align-items: center; justify-content: center;"><svg viewBox="0 0 24 24" style="width: 18px; height: 18px;" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="2"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path></svg></button>
+    <button style="height: 44px; padding: 0 16px; border: 0; border-radius: 999px; background: #18201c; color: #f2f5f3; font: inherit; font-weight: 600;">Scores</button>
+  </div>
+
+  <div style="position: relative;">
+    <dc-import name="VideoTile" who="Dad" w="{{ 358 }}" h="{{ 230 }}" tone="#2b4060" active="{{ true }}" hint-size="358px,230px"></dc-import>
+    <div style="position: absolute; left: 12px; top: 12px; display: flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; background: #b7f36b; color: #0b0f0d; font-size: 12px; font-weight: 700;">
+      <svg viewBox="0 0 24 24" style="width: 14px; height: 14px;" aria-hidden="true"><path d="M3 5h18M6 5v9M18 5v9" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path><rect x="2" y="14" width="20" height="4" rx="2" fill="none" stroke="currentColor" stroke-width="2"></rect><circle cx="7" cy="20" r="1.6" fill="currentColor"></circle><circle cx="17" cy="20" r="1.6" fill="currentColor"></circle></svg>
+      Dad's turn
+    </div>
+    <div style="position: absolute; right: 12px; top: 12px; padding: 5px 10px; border-radius: 999px; background: rgba(8,12,10,0.62); font-family: 'Space Grotesk', system-ui, sans-serif; font-size: 13px; font-weight: 700;">12</div>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 6px;">
+    <div style="font-size: 12px; font-weight: 600; color: #8b978f;">Up next</div>
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px;">
+      <div style="display: flex; flex-direction: column; gap: 4px;"><dc-import name="VideoTile" who="Kiddo" w="{{ 112 }}" h="{{ 80 }}" tone="#5a4a2a" live="{{ false }}" hint-size="112px,80px"></dc-import><span style="font-size: 11px; color: #8b978f;">1 · Kiddo · 4</span></div>
+      <div style="display: flex; flex-direction: column; gap: 4px;"><dc-import name="VideoTile" who="Aunt Jo" w="{{ 112 }}" h="{{ 80 }}" tone="#3d3550" muted="{{ true }}" hint-size="112px,80px"></dc-import><span style="font-size: 11px; color: #8b978f;">2 · Aunt Jo · 19</span></div>
+      <div style="display: flex; flex-direction: column; gap: 4px;"><dc-import name="VideoTile" who="You" w="{{ 112 }}" h="{{ 80 }}" tone="#4a3b32" hint-size="112px,80px"></dc-import><span style="font-size: 11px; color: #8b978f;">3 · You · 9</span></div>
+    </div>
+  </div>
+
+  <div style="display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; background: #131a16; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.06);">
+    <dc-import name="Card2" v="6" w="{{ 34 }}" hint-size="34px,48px"></dc-import>
+    <div style="display: flex; flex-direction: column; gap: 2px; flex: 1;">
+      <div style="font-size: 15px; font-weight: 700;">Took the 6 from the discard</div>
+      <div style="font-size: 13px; color: #8b978f;">Deciding where it goes</div>
+    </div>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; justify-items: center;">
+    <dc-import name="Card2" v="6" w="{{ 54 }}" hint-size="54px,76px"></dc-import>
+    <dc-import name="Card2" down="{{ true }}" w="{{ 54 }}" hint-size="54px,76px"></dc-import>
+    <dc-import name="Card2" v="-5" w="{{ 54 }}" hint-size="54px,76px"></dc-import>
+    <dc-import name="Card2" down="{{ true }}" w="{{ 54 }}" hint-size="54px,76px"></dc-import>
+    <dc-import name="Card2" down="{{ true }}" w="{{ 54 }}" hint-size="54px,76px"></dc-import>
+    <dc-import name="Card2" v="11" w="{{ 54 }}" hint-size="54px,76px"></dc-import>
+    <dc-import name="Card2" down="{{ true }}" w="{{ 54 }}" hint-size="54px,76px"></dc-import>
+    <dc-import name="Card2" down="{{ true }}" w="{{ 54 }}" hint-size="54px,76px"></dc-import>
+  </div>
+
+  <div style="display: flex; align-items: center; gap: 10px; margin-top: auto; padding: 10px 12px; border-radius: 14px; background: #131a16;">
+    <div style="flex: 1; font-size: 13px; font-weight: 600;">Your cards · showing 7</div>
+    <div style="display: flex; gap: 3px;">
+      <dc-import name="Card2" v="7" w="{{ 20 }}" hint-size="20px,28px"></dc-import>
+      <dc-import name="Card2" v="2" w="{{ 20 }}" hint-size="20px,28px"></dc-import>
+      <dc-import name="Card2" down="{{ true }}" w="{{ 20 }}" hint-size="20px,28px"></dc-import>
+      <dc-import name="Card2" v="0" w="{{ 20 }}" hint-size="20px,28px"></dc-import>
+      <dc-import name="Card2" down="{{ true }}" w="{{ 20 }}" hint-size="20px,28px"></dc-import>
+      <dc-import name="Card2" v="2" w="{{ 20 }}" hint-size="20px,28px"></dc-import>
+      <dc-import name="Card2" down="{{ true }}" w="{{ 20 }}" hint-size="20px,28px"></dc-import>
+      <dc-import name="Card2" v="0" w="{{ 20 }}" hint-size="20px,28px"></dc-import>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>3 · Your turn</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;800;900&amp;display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; padding: 16px; display: flex; flex-direction: column; gap: 12px; background: #14532d; color: #f8fafc; font-family: Nunito, ui-rounded, system-ui, sans-serif;">
+  <div style="display: flex; align-items: center; justify-content: space-between; height: 44px;">
+    <div style="font-size: 18px; font-weight: 900;">Hole 3 <span style="color: #bbf7d0; font-weight: 700;">of 9</span></div>
+    <div style="padding: 6px 12px; border-radius: 999px; background: #eab308; color: #0f172a; font-weight: 900; font-size: 14px;">Your turn</div>
+    <button style="height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: rgba(255,255,255,0.14); color: #f8fafc; font: inherit; font-weight: 800;">Scores</button>
+  </div>
+
+  <div style="position: relative; width: 300px; height: 220px; align-self: center;">
+    <div style="position: absolute; left: 40px; top: 0; width: 220px; height: 220px; border-radius: 50%; background: radial-gradient(circle at 50% 45%, #86efac 0%, #4ade80 38%, #22c55e 72%, #15803d 100%); box-shadow: inset 0 0 0 5px rgba(255,255,255,0.18), 0 10px 30px rgba(0,0,0,0.3);"></div>
+    <div style="position: absolute; left: 50%; top: 13%; width: 54px; height: 22px; transform: translate(-50%, -50%); border-radius: 50%; border: 2px dashed rgba(255,255,255,0.5);"></div>
+    <div style="position: absolute; left: 88%; top: 50%; transform: translate(-50%, -50%);"><dc-import name="Cart" color="#3b82f6" label="Dad" w="{{ 66 }}" live="{{ true }}" look="{{ 1 }}" score="12" hint-size="66px,62px"></dc-import></div>
+    <div style="position: absolute; left: 50%; top: 87%; transform: translate(-50%, -50%);"><dc-import name="Cart" color="#f59e0b" label="Kiddo" w="{{ 66 }}" live="{{ false }}" score="4" hint-size="66px,62px"></dc-import></div>
+    <div style="position: absolute; left: 12%; top: 50%; transform: translate(-50%, -50%);"><dc-import name="Cart" color="#a855f7" label="Aunt Jo" w="{{ 66 }}" live="{{ true }}" look="{{ 2 }}" score="19" hint-size="66px,62px"></dc-import></div>
+    <div style="position: absolute; left: 50%; top: 47%; transform: translate(-50%, -50%);"><dc-import name="Cart" color="#ef4444" label="Grandma" w="{{ 104 }}" live="{{ true }}" look="{{ 0 }}" active="{{ true }}" score="9" hint-size="104px,97px"></dc-import></div>
+  </div>
+
+  <div style="display: flex; justify-content: center; align-items: flex-end; gap: 18px;">
+    <div style="display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: #bbf7d0; font-weight: 700;"><dc-import name="PlayCard" down="{{ true }}" w="{{ 56 }}" hint-size="56px,78px"></dc-import>Deck · 61</div>
+    <div style="display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: #bbf7d0; font-weight: 700;"><dc-import name="PlayCard" v="6" w="{{ 56 }}" hint-size="56px,78px"></dc-import>Discard</div>
+    <div style="display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: #fde047; font-weight: 900;"><div style="transform: rotate(-5deg);"><dc-import name="PlayCard" v="3" w="{{ 64 }}" ring="tap" hint-size="64px,90px"></dc-import></div>You drew</div>
+  </div>
+
+  <div style="display: flex; align-items: center; gap: 10px;">
+    <div style="flex: 1; font-size: 15px; font-weight: 800; line-height: 1.25;">Tap a card to swap in your 3</div>
+    <button style="height: 44px; padding: 0 14px; border: 0; border-radius: 12px; background: rgba(255,255,255,0.14); color: #f8fafc; font: inherit; font-weight: 800; font-size: 14px;">Toss it, flip one</button>
+  </div>
+
+  <div style="padding: 12px; border-radius: 16px; background: rgba(0,0,0,0.18); box-shadow: 0 0 0 2px #eab308; display: flex; flex-direction: column; gap: 8px;">
+    <div style="display: flex; justify-content: space-between; font-size: 14px;"><b>Your cards</b><span style="color: #bbf7d0;">showing 7</span></div>
+    <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; justify-items: center;">
+      <dc-import name="PlayCard" v="7" ring="tap" w="{{ 66 }}" hint-size="66px,92px"></dc-import>
+      <dc-import name="PlayCard" v="2" ring="tap" w="{{ 66 }}" hint-size="66px,92px"></dc-import>
+      <dc-import name="PlayCard" down="{{ true }}" ring="tap" w="{{ 66 }}" hint-size="66px,92px"></dc-import>
+      <dc-import name="PlayCard" v="0" ring="tap" w="{{ 66 }}" hint-size="66px,92px"></dc-import>
+      <dc-import name="PlayCard" down="{{ true }}" ring="tap" w="{{ 66 }}" hint-size="66px,92px"></dc-import>
+      <dc-import name="PlayCard" v="2" ring="tap" w="{{ 66 }}" hint-size="66px,92px"></dc-import>
+      <dc-import name="PlayCard" down="{{ true }}" ring="tap" w="{{ 66 }}" hint-size="66px,92px"></dc-import>
+      <dc-import name="PlayCard" v="0" ring="tap" w="{{ 66 }}" hint-size="66px,92px"></dc-import>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

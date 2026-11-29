@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Play Nine card</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;800;900&amp;display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div style="width: {{wpx}}; height: {{hpx}}; box-sizing: border-box; border-radius: {{radius}}; display: flex; align-items: center; justify-content: center; font-family: Nunito, ui-rounded, system-ui, sans-serif; font-weight: 900; font-size: {{fontSize}}; color: {{ink}}; background: {{bg}}; box-shadow: {{shadow}}; position: relative;">
+  <sc-if value="{{up}}" hint-placeholder-val="{{ true }}"><span>{{v}}</span></sc-if>
+  <sc-if value="{{down}}" hint-placeholder-val="{{ false }}">
+    <svg viewBox="0 0 24 24" style="width: 34%; opacity: 0.45;" aria-hidden="true"><path d="M8 21V3l9 4-9 4" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"></path><ellipse cx="9" cy="21" rx="6" ry="1.6" fill="#fff"></ellipse></svg>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"v":{"editor":null,"default":"7"},"down":{"editor":null,"default":false},"w":{"editor":null,"default":76},"ring":{"editor":null,"default":""},"$preview":{"width":76,"height":106}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const w = this.props.w ?? 76;
+    const down = !!this.props.down;
+    const v = String(this.props.v ?? '7');
+    const n = Number(v);
+    const ink = n === -5 ? '#854d0e' : n === 0 ? '#15803d' : n <= 4 ? '#1d4ed8' : n <= 8 ? '#7c3aed' : '#b91c1c';
+    const ring = this.props.ring ?? '';
+    const ringShadow = ring === 'tap' ? '0 0 0 3px #fde047, ' : ring === 'pair' ? 'inset 0 0 0 3px #22c55e, ' : '';
+    return {
+      wpx: w + 'px',
+      hpx: Math.round(w * 1.4) + 'px',
+      radius: Math.max(5, Math.round(w * 0.11)) + 'px',
+      fontSize: Math.round(w * 0.46) + 'px',
+      v,
+      up: !down,
+      down,
+      ink,
+      bg: down ? 'repeating-linear-gradient(45deg, #1e3a8a 0 6px, #1d4ed8 6px 12px)' : (n === -5 ? '#fde047' : '#fffdf6'),
+      shadow: ringShadow + (down ? 'inset 0 0 0 3px #f8fafc, 0 2px 0 rgba(0,0,0,0.25)' : '0 2px 0 rgba(0,0,0,0.25)'),
+    };
+  }
+}
+</script>
+</body>
+</html>

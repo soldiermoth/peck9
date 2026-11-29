@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Golf cart with video</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;800;900&amp;display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div style="position: relative; width: {{wpx}}; font-family: Nunito, ui-rounded, system-ui, sans-serif;">
+  <svg viewBox="0 0 120 112" style="width: 100%; display: block; overflow: visible; filter: {{glow}};" aria-hidden="true">
+    <ellipse cx="60" cy="106" rx="54" ry="5" fill="rgba(0,0,0,0.25)"></ellipse>
+    <rect x="8" y="3" width="104" height="13" rx="6" fill="{{color}}"></rect>
+    <rect x="8" y="3" width="104" height="5" rx="3" fill="rgba(255,255,255,0.35)"></rect>
+    <rect x="15" y="14" width="6" height="50" rx="2" fill="#e5e7eb"></rect>
+    <rect x="99" y="14" width="6" height="50" rx="2" fill="#e5e7eb"></rect>
+    <rect x="21" y="15" width="78" height="48" rx="4" fill="#0b1220"></rect>
+    <rect x="4" y="60" width="112" height="30" rx="11" fill="{{color}}"></rect>
+    <rect x="4" y="60" width="112" height="9" rx="5" fill="rgba(255,255,255,0.25)"></rect>
+    <rect x="26" y="72" width="68" height="13" rx="4" fill="rgba(255,255,255,0.94)"></rect>
+    <rect x="1" y="84" width="118" height="7" rx="3.5" fill="#374151"></rect>
+    <circle cx="8" cy="74" r="3.5" fill="#fef08a"></circle>
+    <circle cx="112" cy="74" r="3.5" fill="#fef08a"></circle>
+    <circle cx="28" cy="94" r="12" fill="#111827"></circle>
+    <circle cx="28" cy="94" r="5" fill="#9ca3af"></circle>
+    <circle cx="92" cy="94" r="12" fill="#111827"></circle>
+    <circle cx="92" cy="94" r="5" fill="#9ca3af"></circle>
+  </svg>
+  <div style="position: absolute; left: 17.5%; top: 13.4%; width: 65%; height: 42.9%; border-radius: 4px; overflow: hidden; background: {{windowBg}};">
+    <sc-if value="{{live}}" hint-placeholder-val="{{ true }}">
+      <svg viewBox="0 0 78 48" preserveAspectRatio="xMidYMax slice" style="position: absolute; inset: 0; width: 100%; height: 100%;" role="img" aria-label="Live video">
+        <rect width="78" height="48" fill="#7c8ea3"></rect>
+        <rect y="30" width="78" height="18" fill="#5b6b7f"></rect>
+        <circle cx="39" cy="20" r="9" fill="#e8c8a8"></circle>
+        <path d="M39 9 C30 9 28 16 30 21 C31 14 35 12 39 12 C43 12 47 14 48 21 C50 16 48 9 39 9 Z" fill="{{hair}}"></path>
+        <path d="M21 48 C22 36 29 31 39 31 C49 31 56 36 57 48 Z" fill="{{shirt}}"></path>
+      </svg>
+      <div style="position: absolute; left: 4px; top: 4px; width: 6px; height: 6px; border-radius: 50%; background: #ef4444;"></div>
+    </sc-if>
+    <sc-if value="{{offline}}" hint-placeholder-val="{{ false }}">
+      <div style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: {{color}}; color: #fff; font-weight: 900; font-size: {{initialSize}};">{{initial}}</div>
+    </sc-if>
+    <sc-if value="{{muted}}" hint-placeholder-val="{{ false }}">
+      <svg viewBox="0 0 24 24" style="position: absolute; right: 3px; bottom: 3px; width: 12px; height: 12px;" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#0f172a"></circle><path d="M9 9v6M15 9v6M7 7l10 10" stroke="#fff" stroke-width="2" stroke-linecap="round"></path></svg>
+    </sc-if>
+  </div>
+  <div style="position: absolute; left: 21.7%; top: 64.3%; width: 56.7%; height: 11.6%; display: flex; align-items: center; justify-content: center; color: #111827; font-weight: 800; font-size: {{plateSize}}; white-space: nowrap; overflow: hidden;">{{label}}</div>
+  <sc-if value="{{hasScore}}" hint-placeholder-val="{{ true }}">
+    <div style="position: absolute; right: -8%; top: -10%; background: #0f172a; color: #fde047; font-weight: 900; font-size: 11px; padding: 2px 7px; border-radius: 999px;">{{score}}</div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"color":{"editor":"color","default":"#ef4444"},"label":{"editor":null,"default":"Grandma"},"w":{"editor":null,"default":120},"score":{"editor":null,"default":""},"live":{"editor":null,"default":true},"active":{"editor":null,"default":false},"muted":{"editor":null,"default":false},"look":{"editor":null,"default":0},"$preview":{"width":140,"height":130}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const w = this.props.w ?? 120;
+    const label = this.props.label ?? 'Grandma';
+    const live = this.props.live ?? true;
+    const look = Number(this.props.look ?? 0) % 4;
+    const hairs = ['#d1d5db', '#4b2e1e', '#a16207', '#1f2937'];
+    const shirts = ['#2563eb', '#16a34a', '#db2777', '#ea580c'];
+    const score = this.props.score ?? '';
+    return {
+      wpx: w + 'px',
+      color: this.props.color ?? '#ef4444',
+      label,
+      initial: label.slice(0, 1).toUpperCase(),
+      initialSize: Math.round(w * 0.2) + 'px',
+      plateSize: Math.max(8, Math.round(w * 0.085)) + 'px',
+      live,
+      offline: !live,
+      muted: !!this.props.muted,
+      windowBg: '#0b1220',
+      hair: hairs[look],
+      shirt: shirts[look],
+      score,
+      hasScore: score !== '',
+      glow: this.props.active ? 'drop-shadow(0 0 6px #fde047) drop-shadow(0 0 2px #fde047)' : 'none',
+    };
+  }
+}
+</script>
+</body>
+</html>

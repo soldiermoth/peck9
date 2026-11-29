@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Card, modern</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&amp;display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div style="width: {{wpx}}; height: {{hpx}}; box-sizing: border-box; border-radius: {{radius}}; display: flex; align-items: center; justify-content: center; font-family: 'Space Grotesk', system-ui, sans-serif; font-weight: 700; font-size: {{fontSize}}; letter-spacing: -0.03em; color: {{ink}}; background: {{bg}}; box-shadow: {{shadow}};">
+  <sc-if value="{{up}}" hint-placeholder-val="{{ true }}"><span>{{v}}</span></sc-if>
+  <sc-if value="{{down}}" hint-placeholder-val="{{ false }}"><div style="width: 22%; height: 22%; border-radius: 50%; border: 1.5px solid rgba(183,243,107,0.55);"></div></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"v":{"editor":null,"default":"7"},"down":{"editor":null,"default":false},"w":{"editor":null,"default":72},"ring":{"editor":null,"default":""},"$preview":{"width":72,"height":100}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const w = this.props.w ?? 72;
+    const down = !!this.props.down;
+    const v = String(this.props.v ?? '7');
+    const n = Number(v);
+    const ink = n < 0 ? '#0b0f0d' : n === 0 ? '#2f7d32' : n <= 4 ? '#2457c5' : n <= 8 ? '#6d3fc0' : '#c2412d';
+    const ring = this.props.ring ?? '';
+    const r = ring === 'tap' ? '0 0 0 2px #b7f36b' : ring === 'pair' ? '0 0 0 2px #4ade80' : 'none';
+    return {
+      wpx: w + 'px', hpx: Math.round(w * 1.4) + 'px',
+      radius: Math.max(4, Math.round(w * 0.12)) + 'px',
+      fontSize: Math.round(w * 0.44) + 'px',
+      v, up: !down, down, ink,
+      bg: down ? '#1b2520' : (n < 0 ? '#b7f36b' : '#f4f4ef'),
+      shadow: down ? (r === 'none' ? 'inset 0 0 0 1px rgba(255,255,255,0.08)' : r) : r,
+    };
+  }
+}
+</script>
+</body>
+</html>

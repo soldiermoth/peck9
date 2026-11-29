@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>1 · Clubhouse lobby</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;800;900&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#fde047}a:hover{color:#fef08a}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; padding: 20px 16px 28px; display: flex; flex-direction: column; gap: 14px; background: #14532d; color: #f8fafc; font-family: Nunito, ui-rounded, system-ui, sans-serif;">
+  <div style="display: flex; align-items: center; justify-content: space-between;">
+    <div style="font-size: 28px; font-weight: 900; letter-spacing: -0.02em;">Play <span style="color: #eab308;">Nine</span></div>
+    <div style="display: flex; flex-direction: column; align-items: flex-end;">
+      <span style="font-size: 11px; color: #bbf7d0; font-weight: 700;">GAME CODE</span>
+      <span style="font-size: 18px; font-weight: 900; letter-spacing: 0.18em; color: #fde047;">BKX7Q2</span>
+    </div>
+  </div>
+
+  <div style="position: relative; width: 358px; height: 358px;">
+    <div style="position: absolute; inset: 14px; border-radius: 50%; background: radial-gradient(circle at 50% 45%, #86efac 0%, #4ade80 38%, #22c55e 72%, #15803d 100%); box-shadow: inset 0 0 0 5px rgba(255,255,255,0.18), 0 10px 30px rgba(0,0,0,0.3);"></div>
+    <svg viewBox="0 0 40 60" style="position: absolute; left: 164px; top: 140px; width: 40px; height: 60px;" aria-hidden="true"><ellipse cx="14" cy="55" rx="12" ry="3.5" fill="rgba(0,0,0,0.25)"></ellipse><rect x="12" y="6" width="3" height="50" rx="1.5" fill="#f8fafc"></rect><path d="M15 7 L36 15 L15 23 Z" fill="#ef4444"></path></svg>
+    <div style="position: absolute; left: 50%; top: 18%; transform: translate(-50%, -50%);"><dc-import name="Cart" color="#ef4444" label="Grandma" w="{{ 96 }}" live="{{ true }}" look="{{ 0 }}" hint-size="96px,90px"></dc-import></div>
+    <div style="position: absolute; left: 82%; top: 50%; transform: translate(-50%, -50%);"><dc-import name="Cart" color="#3b82f6" label="Dad" w="{{ 96 }}" live="{{ true }}" look="{{ 1 }}" hint-size="96px,90px"></dc-import></div>
+    <div style="position: absolute; left: 50%; top: 82%; transform: translate(-50%, -50%);"><dc-import name="Cart" color="#f59e0b" label="Kiddo" w="{{ 96 }}" live="{{ false }}" hint-size="96px,90px"></dc-import></div>
+    <div style="position: absolute; left: 18%; top: 50%; transform: translate(-50%, -50%);"><dc-import name="Cart" color="#a855f7" label="Aunt Jo" w="{{ 96 }}" live="{{ true }}" look="{{ 2 }}" muted="{{ true }}" hint-size="96px,90px"></dc-import></div>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 4px; text-align: center;">
+    <div style="font-size: 20px; font-weight: 900;">Everyone's at the clubhouse</div>
+    <div style="font-size: 14px; color: #bbf7d0;">4 players · 3 on video · 9 holes</div>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 10px; margin-top: auto;">
+    <button style="height: 52px; border: 0; border-radius: 14px; background: rgba(255,255,255,0.14); color: #f8fafc; font: inherit; font-weight: 800; font-size: 16px; display: flex; align-items: center; justify-content: center; gap: 10px;">
+      <svg viewBox="0 0 24 24" style="width: 20px; height: 20px;" aria-hidden="true"><rect x="2" y="6" width="14" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"></rect><path d="M16 10l6-3v10l-6-3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"></path></svg>
+      Turn on my camera
+    </button>
+    <button style="height: 56px; border: 0; border-radius: 14px; background: #eab308; color: #0f172a; font: inherit; font-weight: 900; font-size: 18px;">Tee off</button>
+    <a href="#" style="text-align: center; font-size: 14px; font-weight: 700; padding: 10px;">Invite more family</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
