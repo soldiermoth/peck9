@@ -7,10 +7,9 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  addPlayer, applyMove, createGame, publicView, RuleError, startGame, waitingOn, type Game, type HouseRules, type Move,
+  addPlayer, applyMove, createGame, publicView, RuleError, startGame, type Game, type HouseRules, type Move,
 } from './rules.ts';
 import { CapridBroadcaster, capridConfigFromEnv, viewerToken } from './caprid.ts';
-import { notifyTurn } from './notify.ts';
 import { storeFromEnv } from './storage.ts';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -23,7 +22,7 @@ const store = storeFromEnv(path.join(ROOT, 'data'));
 const capridCfg = capridConfigFromEnv();
 const caprid = capridCfg ? new CapridBroadcaster(capridCfg) : null;
 
-interface Stored { game: Game; secrets: Record<string, string>; emails: Record<string, string>; seen: Record<string, number> }
+interface Stored { game: Game; secrets: Record<string, string> }
 const games = new Map<string, Stored>();
 const sse = new Map<string, Set<http.ServerResponse>>();
 
@@ -50,26 +49,10 @@ async function broadcast(s: Stored) {
   if (caprid) caprid.publish(s.game.id, view).catch((e) => console.error('[caprid] publish failed', e));
 }
 
-function notifyNewlyWaiting(s: Stored, before: string[]) {
-  const after = waitingOn(s.game);
-  const g = s.game;
-  for (const id of after) {
-    if (before.includes(id)) continue;
-    const email = s.emails[id];
-    if (!email) continue;
-    if (Date.now() - (s.seen[id] ?? 0) < 2 * 60_000) continue; // they're looking at the game right now
-    const p = g.players.find((x) => x.id === id)!;
-    const subject = g.phase === 'teeoff' ? `Hole ${g.hole} is dealt: flip your two cards` : `Your turn in Play Nine (hole ${g.hole})`;
-    notifyTurn(email, p.name, subject, `${PUBLIC_URL}/g/${g.id}`).catch((e) => console.error('[notify]', e));
-  }
-}
-
 async function commit(s: Stored, next: Game) {
-  const before = waitingOn(s.game);
   s.game = next;
   await save(s);
   await broadcast(s);
-  notifyNewlyWaiting(s, before);
 }
 
 // ---------- helpers ----------
@@ -91,10 +74,6 @@ function cleanName(n: unknown) {
   if (!s) throw new HttpError(400, 'Enter your name');
   return s;
 }
-function cleanEmail(e: unknown) {
-  const s = String(e ?? '').trim().slice(0, 120);
-  return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(s) ? s : '';
-}
 
 function getGame(id: string) {
   const s = games.get(id.toUpperCase());
@@ -103,7 +82,6 @@ function getGame(id: string) {
 }
 function auth(s: Stored, b: any) {
   if (!b.playerId || s.secrets[b.playerId] !== b.secret) throw new HttpError(403, 'Not a player in this game');
-  s.seen[b.playerId] = Date.now();
   return b.playerId as string;
 }
 
@@ -148,10 +126,8 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse) {
     };
     const s: Stored = {
       game: createGame(id, { id: playerId, name: cleanName(b.name) }, rules),
-      secrets: { [playerId]: secret }, emails: {}, seen: {},
+      secrets: { [playerId]: secret },
     };
-    const email = cleanEmail(b.email);
-    if (email) s.emails[playerId] = email;
     games.set(id, s);
     await save(s);
     return json(res, 200, { gameId: id, playerId, secret });
@@ -162,8 +138,6 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse) {
   const action = parts[3];
 
   if (method === 'GET' && action === 'state') {
-    const pid = url.searchParams.get('playerId');
-    if (pid && s.secrets[pid] === url.searchParams.get('secret')) s.seen[pid] = Date.now();
     return json(res, 200, publicView(s.game));
   }
 
@@ -199,20 +173,12 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse) {
     const playerId = token(4), secret = token(12);
     const next = addPlayer(s.game, { id: playerId, name: cleanName(b.name) });
     s.secrets[playerId] = secret;
-    const email = cleanEmail(b.email);
-    if (email) s.emails[playerId] = email;
     await commit(s, next);
     return json(res, 200, { gameId: s.game.id, playerId, secret });
   }
 
   const playerId = auth(s, b);
 
-  if (action === 'email') {
-    const email = cleanEmail(b.email);
-    if (email) s.emails[playerId] = email; else delete s.emails[playerId];
-    await save(s);
-    return json(res, 200, { ok: true, email });
-  }
 
   if (action === 'start') {
     if (playerId !== s.game.hostId) throw new HttpError(403, 'Only the host can start');

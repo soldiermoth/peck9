@@ -213,7 +213,6 @@ function home() {
     <section class="panel">
       <h2>Start a new game</h2>
       <label class="f">Your name<input id="name" type="text" maxlength="20" value="${esc(name)}" autocomplete="given-name"></label>
-      <label class="f">Email for "your turn" alerts (optional)<input id="email" type="email" autocomplete="email"></label>
       <label class="f">Holes
         <select id="holes"><option value="9" selected>9 holes (full game)</option><option value="6">6 holes</option><option value="3">3 holes (quick)</option></select></label>
       <label class="check"><input id="bonus" type="checkbox" checked><span>Bonus for matching pairs (−10 / −15 / −20)</span></label>
@@ -230,7 +229,7 @@ function home() {
     saveName(n);
     try {
       const r = await api('/api/games', {
-        name: n, email: (app.querySelector('#email') as HTMLInputElement).value,
+        name: n,
         rules: {
           holes: Number((app.querySelector('#holes') as HTMLSelectElement).value),
           pairBonus: (app.querySelector('#bonus') as HTMLInputElement).checked,
@@ -253,7 +252,6 @@ function joinForm() {
     <p class="lead">You're invited to game <b class="num">${esc(gameId)}</b> with ${esc(view!.players.map((p) => p.name).join(', '))}.</p>
     <section class="panel">
       <label class="f">Your name<input id="name" type="text" maxlength="20" value="${esc(savedName())}" autocomplete="given-name"></label>
-      <label class="f">Email for "your turn" alerts (optional)<input id="email" type="email" autocomplete="email"></label>
       ${pill('Join game', { id: 'join', primary: true, block: true })}
     </section>`;
   app.querySelector('#join')!.addEventListener('click', async () => {
@@ -261,7 +259,7 @@ function joinForm() {
     if (!n) return toast('Enter your name');
     saveName(n);
     try {
-      const r = await api(`/api/games/${gameId}/join`, { name: n, email: (app.querySelector('#email') as HTMLInputElement).value });
+      const r = await api(`/api/games/${gameId}/join`, { name: n });
       creds = { playerId: r.playerId, secret: r.secret };
       saveCreds(gameId!, creds);
       await refresh();
@@ -477,9 +475,7 @@ function sheetHtml() {
     <h2>Game <span class="num">${esc(view.id)}</span></h2>
     ${pill('Share game link', { id: 'share', block: true })}
     ${room?.joined ? pill('Leave video', { id: 'vleave', block: true }) : ''}
-    ${creds ? `<label class="f">Email for "your turn" alerts
-        <div class="row"><input id="email" type="email" placeholder="you@example.com">${pill('Save', { id: 'saveEmail' })}</div></label>
-      <label class="f">Your personal link: open it on another device to play as you. Don't share it.</label>
+    ${creds ? `<label class="f">Your personal link: open it on another device to play as you. Don't share it.</label>
       ${pill('Copy my personal link', { id: 'copyMe', block: true })}` : ''}
     <p class="muted">${plural(view.rules.holes, 'hole')} · pair bonus ${view.rules.pairBonus ? 'on' : 'off'} · pass on last card ${view.rules.passOnLastCard ? 'on' : 'off'}</p>
     ${pill('Close', { id: 'close', block: true, primary: true })}
@@ -495,12 +491,6 @@ function bindSheet() {
   app.querySelector('.sheet #vleave')?.addEventListener('click', () => { sheet = null; room?.leave(); });
   app.querySelector('#copyMe')?.addEventListener('click', () => {
     navigator.clipboard?.writeText((app.querySelector('#personal') as HTMLInputElement).value).then(() => toast('Copied. Keep it private'));
-  });
-  app.querySelector('#saveEmail')?.addEventListener('click', async () => {
-    try {
-      const r = await api(`/api/games/${gameId}/email`, { ...creds, email: (app.querySelector('#email') as HTMLInputElement).value });
-      toast(r.email ? 'Alerts on' : 'Alerts off');
-    } catch (e: any) { toast(e.message); }
   });
 }
 

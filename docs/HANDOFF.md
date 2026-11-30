@@ -29,7 +29,7 @@
 The app already works end to end against a local/SSE fallback:
 
 - **Rules** (`src/rules.ts`): the 108-card deck, tee-off, draw / swap / toss-and-flip, column pairs, the pair bonus, the final round, and 9 holes. 8 tests pass, including a full simulated game.
-- **Dealer** (`src/server.ts`): holds the hidden cards, checks each move, and rejects stale moves using a version number. It also handles join and share links and "your turn" emails (Resend, optional). Games live in memory; Upstash Redis storage is optional.
+- **Dealer** (`src/server.ts`): holds the hidden cards, checks each move, and rejects stale moves using a version number. It also handles join and share links. Games live in memory; Upstash Redis storage is optional.
 - **Live sync** (`src/caprid.ts`): the public game state is published as a Caprid document track. Browsers get read-only tokens, and players also get publish rights on their own camera path.
 - **Video** (`src/client/video.ts`, `src/client/av/*`): camera and mic go to `<ns>/games/<id>/cams/<playerId>` (H.264 320×240 + Opus), and players watch everyone else.
 - **Scene** (`src/client/scene.ts`): a cartoon cart ring with the active cart driving to the center. **The design changes in this handoff replace this.**
@@ -121,7 +121,7 @@ Each milestone can ship on its own. Rough sizes are for one developer.
 ---
 
 ## 4. Decisions already made (don't reopen without the owner)
-- Turn-by-turn play is the main mode, with "your turn" emails.
+- Turn-by-turn play is the main mode. "Your turn" emails were removed (2026-11-29); the page title and a vibration still flag your turn while the game is open.
 - Built on **Caprid**. Video goes through the relay (not true peer-to-peer); each phone uploads one stream.
 - Hosted on **Render's free plan**, deployed from GitHub. **No saved games**: games live in memory, and open clients ping every 5 minutes to keep the server awake. Upstash stays available as an option.
 - Visual direction **B2**: realistic objects inside a dark, modern interface. Cartoon carts are out.

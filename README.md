@@ -1,6 +1,6 @@
 # Play Nine Online (family edition)
 
-Turn-by-turn Play Nine for 2–6 players, on phones or laptops. Nobody installs anything: the host creates a game and shares a link, and everyone plays whenever they have a minute. When it's your turn you get an email, and the board updates live for anyone who has it open.
+Turn-by-turn Play Nine for 2–6 players, on phones or laptops. Nobody installs anything: the host creates a game and shares a link, and everyone plays whenever they have a minute. The board updates live for anyone who has it open.
 
 ## How it works
 
@@ -57,10 +57,6 @@ npm test            # rules engine tests, including a full simulated 9-hole game
 
 The dealer needs **Node 24+** so `@caprid/relay-quic` (native QUIC) can load. If you see `needs @caprid/relay-quic and its native binary`, run `npm install` again on the machine you deploy to, so it fetches the binary for that platform.
 
-## "Your turn" emails
-
-Set `RESEND_API_KEY` (free tier at resend.com) and `EMAIL_FROM`, plus `PUBLIC_URL` so the link in the email points to your deployed site. Players add their email when they join, or later under ⋯ in the game. Nobody gets emailed while they're actively looking at the game. Without a key, the notifications are only logged.
-
 ## Deploy on Render (free)
 
 Games are kept in the server's memory (and a scratch file). Render's free plan **sleeps after 15 minutes with no visitors and forgets everything when it does**, so a game only lasts while someone keeps coming back. While anyone has the game open, their phone or laptop checks in every few minutes to keep the server awake. If you later want games to survive overnight, set `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` from a free Upstash Redis database; no code change is needed.
@@ -71,7 +67,7 @@ Games are kept in the server's memory (and a scratch file). Render's free plan *
      -H "Authorization: Bearer $CAPRID_API_KEY" -d '{"label":"playnine"}'
    ```
    Keep the JSON it returns (`{"kid": "...", "k": "..."}`).
-2. **Render:** go to Dashboard → **New → Blueprint**, connect this GitHub repo, and Render reads `render.yaml`. Paste in `CAPRID_NAMESPACE` and `CAPRID_SIGNING_KEY` (the whole JSON on one line). `RESEND_API_KEY` and `EMAIL_FROM` are optional, for "your turn" emails.
+2. **Render:** go to Dashboard → **New → Blueprint**, connect this GitHub repo, and Render reads `render.yaml`. Paste in `CAPRID_NAMESPACE` and `CAPRID_SIGNING_KEY` (the whole JSON on one line).
 3. Open the `https://play-nine-xxxx.onrender.com` link Render gives you, create a game, and share the link.
 
 Every push to the repo redeploys automatically. The first visit after the server has been asleep takes about a minute while it wakes up.
@@ -94,7 +90,6 @@ The dealer reaches Caprid over WebSocket (TCP 443), which works on any host. Set
 - `src/rules.test.ts`: rules engine tests.
 - `src/server.ts`: the dealer (HTTP API, storage, broadcasting, notifications).
 - `src/caprid.ts`: Caprid token signing and the per-game state document.
-- `src/notify.ts`: "your turn" emails.
 - `src/storage.ts`: saved games (Upstash Redis, or files).
 - `render.yaml`: the Render deploy blueprint.
 - `src/client/app.ts` and `public/index.html`: the phone-first web client.
