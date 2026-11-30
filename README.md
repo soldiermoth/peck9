@@ -98,7 +98,10 @@ The dealer reaches Caprid over WebSocket (TCP 443), which works on any host. Set
 - `src/storage.ts`: saved games (Upstash Redis, or files).
 - `render.yaml`: the Render deploy blueprint.
 - `src/client/app.ts` and `public/index.html`: the phone-first web client.
-- `src/client/scene.ts`: the golf-cart circle.
+- `src/client/scene.ts`: the turf stage and realistic golf carts.
+- `src/client/ui.ts`: design pieces (cards, felt mat, scorecard strip, buttons). See them all at `/styleguide`.
+- `src/playbyplay.ts`: the play-by-play sentences ("Dad took the 6 from the discard").
+- `scripts/bots.ts`, `scripts/live-probe.ts`: local bot players, and a check that a server's Caprid live updates work.
 - `src/client/video.ts`: camera, mic and watching over Caprid.
 - `src/client/av/`: Caprid's WebCodecs publish and playback modules.
 

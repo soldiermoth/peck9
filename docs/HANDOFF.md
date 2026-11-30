@@ -14,7 +14,17 @@
 
 ---
 
-## 1. Where things stand
+## 0. Progress log (2026-11-29)
+
+- **M0:** deployed at `https://play-nine-9osr.onrender.com` in Caprid mode. `scripts/live-probe.ts` confirmed that state reaches a Caprid subscriber about 200ms after each move. **Still to do on real phones:** video both ways, and iPhone Safari plus Android Chrome.
+- **M1:** done. Tokens and fonts are in `public/index.html`, the components are in `src/client/ui.ts` (Card with face, back, tap ring, pair ring, tilt and 3D flip; FeltMat; ScorecardStrip; PillButton; IconButton), and `/styleguide` shows every piece plus a live stage you can drive.
+- **M2:** done. `src/client/scene.ts` draws `cart.svg` with seat paint, a name plate, a score badge, the active glow, the video canvas behind glass, and a mic-off icon. Gradients are defined once per page. Carts use the ellipse layout; the active cart is as large as fits, and `scene.test.ts` checks for no overlap with 2–6 players at 358px and 343px. Drives take 1.2s, and reduced motion crossfades instead.
+- **M3:** done. `lastAction` is on `Game` and `PublicGame`, with tests. `src/playbyplay.ts` builds the scorecard sentences, with tests. The Tee off, Your turn and Watching screens are built.
+- **M4:** done. The Lobby and the Hole results / Final leaderboard (with mini carts that reuse the live video) replace the old lobby and modal. A local 4-player, 3-hole game ran lobby → tee off → turns → results → next hole → final → play again.
+- `scripts/bots.ts` plays the seats listed in a file for local testing.
+- **Known gaps:** only *your own* mute shows the mic-off icon, because remote mute state isn't sent anywhere. Long names are clipped on the smallest carts. Seats 5 and 6 still use the proposed colors.
+
+## 1. Where things stood at handoff
 
 The app already works end to end against a local/SSE fallback:
 

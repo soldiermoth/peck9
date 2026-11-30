@@ -10,7 +10,7 @@
     "build": "esbuild src/client/app.ts --bundle --format=esm --splitting --minify --target=es2022 --outdir=public --chunk-names=chunks/[name]-[hash]",
     "start": "npm run build && tsx src/server.ts",
     "dev": "npm run build && tsx watch src/server.ts",
-    "test": "tsx --test src/*.test.ts",
+    "test": "tsx --test src/*.test.ts src/client/*.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

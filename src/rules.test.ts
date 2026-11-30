@@ -134,3 +134,43 @@ test('pass on last face-down card', () => {
   assert.equal(g.turn, 1);
   assert.equal(g.wentOut, null);
 });
+
+test('lastAction records each kind of move for the play-by-play strip', () => {
+  let g = started(2);
+  assert.equal(g.lastAction, null);
+  g = applyMove(g, 'a', { t: 'flip', idx: 0 }, seeded());
+  assert.deepEqual(g.lastAction, { playerId: 'a', kind: 'teeFlip', idx: 0, flipped: g.players[0].grid[0].v });
+  g = applyMove(g, 'a', { t: 'flip', idx: 1 }, seeded());
+  g = applyMove(g, 'b', { t: 'flip', idx: 0 }, seeded());
+  g = applyMove(g, 'b', { t: 'flip', idx: 1 }, seeded());
+  const turn = g.players[g.turn].id;
+  const pi = g.turn;
+
+  const top = g.discard.at(-1)!;
+  g = applyMove(g, turn, { t: 'draw', from: 'discard' }, seeded());
+  assert.deepEqual(g.lastAction, { playerId: turn, kind: 'draw', from: 'discard', card: top });
+  const old = g.players[pi].grid[5].v;
+  g = applyMove(g, turn, { t: 'swap', idx: 5 }, seeded());
+  assert.deepEqual(g.lastAction, { playerId: turn, kind: 'swap', from: 'discard', card: top, replaced: old, idx: 5 });
+
+  const next = g.players[g.turn].id, ni = g.turn;
+  const deckTop = g.deck.at(-1)!;
+  g = applyMove(g, next, { t: 'draw', from: 'deck' }, seeded());
+  assert.deepEqual(g.lastAction, { playerId: next, kind: 'draw', from: 'deck', card: deckTop });
+  const hidden = g.players[ni].grid.findIndex((s) => !s.up);
+  const under = g.players[ni].grid[hidden].v;
+  g = applyMove(g, next, { t: 'discardFlip', idx: hidden }, seeded());
+  assert.deepEqual(g.lastAction, { playerId: next, kind: 'discardFlip', card: deckTop, idx: hidden, flipped: under });
+  assert.deepEqual(publicView(g).lastAction, g.lastAction);
+});
+
+test('lastAction records a pass on the last face-down card', () => {
+  let g = started(2);
+  for (const p of g.players) p.grid = p.grid.map((s, i) => ({ ...s, up: i !== 7 }));
+  g = { ...g, phase: 'play' };
+  const turn = g.players[g.turn].id;
+  g = applyMove(g, turn, { t: 'draw', from: 'deck' }, seeded());
+  const v = g.drawn!.v;
+  g = applyMove(g, turn, { t: 'discardFlip' }, seeded());
+  assert.deepEqual(g.lastAction, { playerId: turn, kind: 'pass', card: v });
+});

@@ -23,6 +23,17 @@ export interface HoleResult { hole: number; grids: Card[][]; scores: number[]; w
 
 export type Phase = 'lobby' | 'teeoff' | 'play' | 'gameover';
 
+/** The most recent move, for the play-by-play strip ("Dad took the 6 from the discard"). */
+export interface LastAction {
+  playerId: string;
+  kind: 'draw' | 'swap' | 'discardFlip' | 'pass' | 'teeFlip';
+  from?: 'deck' | 'discard'; // draw: where it came from; swap: where the placed card came from
+  card?: Card; // the card drawn, placed, or tossed
+  replaced?: Card; // swap: the card that went to the discard
+  idx?: number; // grid position that was swapped or flipped
+  flipped?: Card; // discardFlip / teeFlip: the card that turned face up
+}
+
 export interface Game {
   id: string;
   version: number;
@@ -38,6 +49,7 @@ export interface Game {
   wentOut: string | null; // player who flipped their last card this hole
   finalTurnsLeft: number | null;
   lastHole: HoleResult | null;
+  lastAction: LastAction | null;
   log: string[];
 }
 
@@ -71,7 +83,7 @@ export function createGame(id: string, host: { id: string; name: string }, rules
   return {
     id, version: 0, hostId: host.id, rules: { ...DEFAULT_RULES, ...rules }, phase: 'lobby',
     players: [{ id: host.id, name: host.name, grid: [], scores: [] }],
-    hole: 0, deck: [], discard: [], turn: 0, drawn: null, wentOut: null, finalTurnsLeft: null, lastHole: null, log: [],
+    hole: 0, deck: [], discard: [], turn: 0, drawn: null, wentOut: null, finalTurnsLeft: null, lastHole: null, lastAction: null, log: [],
   };
 }
 
@@ -94,7 +106,7 @@ function dealHole(g: Game, rng: Rng): Game {
   const discard = [deck.pop()!];
   const hole = g.hole + 1;
   return bump({
-    ...g, phase: 'teeoff', hole, players, deck, discard, drawn: null, wentOut: null, finalTurnsLeft: null,
+    ...g, phase: 'teeoff', hole, players, deck, discard, drawn: null, wentOut: null, finalTurnsLeft: null, lastAction: null,
     turn: (hole - 1) % players.length,
     log: [...g.log, `Hole ${hole}: everyone flip 2 cards`].slice(-30),
   });
@@ -122,7 +134,7 @@ export function applyMove(g: Game, playerId: string, m: Move, rng: Rng): Game {
     if (8 - faceDown(me) >= 2) throw new RuleError('You already flipped two');
     checkIdx(m.idx);
     if (me.grid[m.idx].up) throw new RuleError('That card is already face up');
-    let next = setGrid(g, pi, flipAt(me.grid, m.idx));
+    let next: Game = { ...setGrid(g, pi, flipAt(me.grid, m.idx)), lastAction: { playerId, kind: 'teeFlip', idx: m.idx, flipped: me.grid[m.idx].v } };
     if (next.players.every((p) => 8 - faceDown(p) >= 2)) {
       next = { ...next, phase: 'play', log: [...next.log, `${name(next, next.players[next.turn].id)} tees off`] };
     }
@@ -139,7 +151,7 @@ export function applyMove(g: Game, playerId: string, m: Move, rng: Rng): Game {
         if (!g.discard.length) throw new RuleError('Discard pile is empty');
         const discard = g.discard.slice();
         const v = discard.pop()!;
-        return bump({ ...g, discard, drawn: { v, from: 'discard' } });
+        return bump({ ...g, discard, drawn: { v, from: 'discard' }, lastAction: { playerId, kind: 'draw', from: 'discard', card: v } });
       }
       let deck = g.deck.slice();
       let discard = g.discard.slice();
@@ -149,14 +161,17 @@ export function applyMove(g: Game, playerId: string, m: Move, rng: Rng): Game {
         discard = [top];
       }
       const v = deck.pop()!;
-      return bump({ ...g, deck, discard, drawn: { v, from: 'deck' } });
+      return bump({ ...g, deck, discard, drawn: { v, from: 'deck' }, lastAction: { playerId, kind: 'draw', from: 'deck', card: v } });
     }
     case 'swap': {
       if (!g.drawn) throw new RuleError('Draw a card first');
       checkIdx(m.idx);
       const old = me.grid[m.idx].v;
       const grid = me.grid.map((s, i) => (i === m.idx ? { v: g.drawn!.v, up: true } : s));
-      const next = { ...setGrid(g, pi, grid), discard: [...g.discard, old], drawn: null };
+      const next: Game = {
+        ...setGrid(g, pi, grid), discard: [...g.discard, old], drawn: null,
+        lastAction: { playerId, kind: 'swap', from: g.drawn.from, card: g.drawn.v, replaced: old, idx: m.idx },
+      };
       return endTurn(logged(next, `${me.name} placed ${a(g.drawn.v)}, tossed ${a(old)}`), rng);
     }
     case 'discardFlip': {
@@ -165,12 +180,15 @@ export function applyMove(g: Game, playerId: string, m: Move, rng: Rng): Game {
       const v = g.drawn.v;
       if (m.idx === undefined) {
         if (!(g.rules.passOnLastCard && faceDown(me) === 1)) throw new RuleError('Pick a face-down card to flip');
-        const next = { ...g, discard: [...g.discard, v], drawn: null };
+        const next: Game = { ...g, discard: [...g.discard, v], drawn: null, lastAction: { playerId, kind: 'pass', card: v } };
         return endTurn(logged(next, `${me.name} tossed ${a(v)} and passed`), rng);
       }
       checkIdx(m.idx);
       if (me.grid[m.idx].up) throw new RuleError('Pick a face-down card to flip');
-      const next = { ...setGrid(g, pi, flipAt(me.grid, m.idx)), discard: [...g.discard, v], drawn: null };
+      const next: Game = {
+        ...setGrid(g, pi, flipAt(me.grid, m.idx)), discard: [...g.discard, v], drawn: null,
+        lastAction: { playerId, kind: 'discardFlip', card: v, idx: m.idx, flipped: me.grid[m.idx].v },
+      };
       return endTurn(logged(next, `${me.name} tossed ${a(v)}, flipped ${a(me.grid[m.idx].v)}`), rng);
     }
     default:
@@ -254,7 +272,8 @@ export interface PublicGame {
   id: string; version: number; hostId: string; rules: HouseRules; phase: Phase; hole: number;
   players: { id: string; name: string; grid: PublicSlot[]; scores: number[]; total: number; showing: number }[];
   deckCount: number; discardTop: Card | null; turn: number; drawn: Game['drawn'];
-  wentOut: string | null; finalTurnsLeft: number | null; waitingOn: string[]; lastHole: HoleResult | null; log: string[];
+  wentOut: string | null; finalTurnsLeft: number | null; waitingOn: string[]; lastHole: HoleResult | null;
+  lastAction: LastAction | null; log: string[];
 }
 
 /** Hides the deck order and every face-down card. Nobody (not even the owner) knows face-down values in Play Nine. */
@@ -267,6 +286,7 @@ export function publicView(g: Game): PublicGame {
       showing: p.grid.length ? visibleScore(p.grid, g.rules) : 0,
     })),
     deckCount: g.deck.length, discardTop: g.discard.at(-1) ?? null, turn: g.turn, drawn: g.drawn,
-    wentOut: g.wentOut, finalTurnsLeft: g.finalTurnsLeft, waitingOn: waitingOn(g), lastHole: g.lastHole, log: g.log,
+    wentOut: g.wentOut, finalTurnsLeft: g.finalTurnsLeft, waitingOn: waitingOn(g), lastHole: g.lastHole,
+    lastAction: g.lastAction ?? null, log: g.log,
   };
 }

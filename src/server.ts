@@ -129,7 +129,7 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse) {
   const method = req.method ?? 'GET';
 
   if (parts[0] !== 'api') {
-    if (parts.length === 0 || parts[0] === 'g') return serveStatic(res, 'index.html');
+    if (parts.length === 0 || parts[0] === 'g' || (parts.length === 1 && parts[0] === 'styleguide')) return serveStatic(res, 'index.html');
     if (parts.length === 1 && /^[\w.-]+$/.test(parts[0])) return serveStatic(res, parts[0]);
     if (parts.length === 2 && parts[0] === 'chunks' && /^[\w.-]+$/.test(parts[1])) return serveStatic(res, `chunks/${parts[1]}`);
     return res.writeHead(404).end('Not found');
