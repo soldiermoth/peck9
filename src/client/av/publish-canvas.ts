@@ -29,6 +29,29 @@ import type { MicrophoneCapture } from './capture-microphone.js';
 import { encodeMicrophone, type MicrophoneEncoding, microphoneOpus } from './publish-microphone.js';
 import { type Rendition, RENDITIONS, VIDEO_ALT_GROUP } from './renditions.js';
 
+/** The levels H.264 defines (level_idc), from 1b (9) to 6.2. */
+const AVC_LEVELS = new Set([9, 10, 11, 12, 13, 20, 21, 22, 30, 31, 32, 40, 41, 42, 50, 51, 52, 60, 61, 62]);
+
+/**
+ * Some encoders report a level H.264 doesn't define: Chrome on macOS encodes 160x120 with level_idc 1, and decoders then
+ * refuse the codec string built from it ("avc1.420001": "Unknown or ambiguous codec name"). Put the level the encoder
+ * was configured with (the codec string's last byte) into the avcC record and its SPS instead. A higher level than the
+ * stream needs is always decodable.
+ */
+export function fixAvcLevel(config: VideoDecoderConfig, encoderCodec: string): VideoDecoderConfig {
+  const d = config.description;
+  if (!d) return config;
+  const bytes = new Uint8Array(ArrayBuffer.isView(d) ? d.buffer.slice(d.byteOffset, d.byteOffset + d.byteLength) : d.slice(0));
+  // avcC: version, profile, compatibility, level, ..., numSPS (low 5 bits of byte 5), SPS length (2), SPS.
+  if (bytes.length < 12 || bytes[0] !== 1 || AVC_LEVELS.has(bytes[3])) return config;
+  const level = parseInt(encoderCodec.slice(-2), 16);
+  if (!AVC_LEVELS.has(level)) return config;
+  bytes[3] = level;
+  if ((bytes[5] & 0x1f) > 0) bytes[11] = level; // the first SPS: NAL header, profile, constraints, level
+  const hex = (n: number) => n.toString(16).padStart(2, '0');
+  return { ...config, codec: `avc1.${hex(bytes[1])}${hex(bytes[2])}${hex(level)}`, description: bytes };
+}
+
 function wait(milliseconds: number, signal: AbortSignal): Promise<void> {
   signal.throwIfAborted();
   return new Promise((resolve, reject) => {
@@ -219,7 +242,7 @@ export async function publishCanvas(
               if (metadata?.decoderConfig) {
                 // A decoder config carries no bitrate or framerate; take them from the encoder config.
                 const next: VideoTrackInfo = {
-                  ...videoTrackFromDecoderConfig(metadata.decoderConfig),
+                  ...videoTrackFromDecoderConfig(fixAvcLevel(metadata.decoderConfig, config.codec)),
                   name: spec.track,
                   bitrate: config.bitrate,
                   framerate: config.framerate,
