@@ -81,7 +81,7 @@ Turn-driven hi/lo toggling therefore only happens on constrained devices, where 
 ### 4. Rollout order
 
 1. **Lower the bitrate to about 350 kbps and unsubscribe video that isn't visible or is in a background tab.** This is small, needs no protocol work, and gives the biggest win.
-2. Add the lo rendition and the allocator with priors only: everyone on hi, with lo for the carts around the circle on devices whose priors (`saveData`, slow `effectiveType`, few cores, low memory) say they're constrained. Include the 5 s downgrade grace period.
+2. Add the lo rendition and the allocator with priors only: everyone on hi, with lo for the carts around the circle on devices whose priors (`saveData`, slow `effectiveType`, few cores, low memory) say they're constrained. Include the 5 s downgrade grace period. *(Built: `src/client/adapt.ts`, `src/client/av/renditions.ts`. Priorities stay at the SDK defaults for now: on moq-relay 0.17 changing one means resubscribing, which isn't worth a switch on every turn until measurements show congestion. Force a tier for testing with `localStorage['p9:videoTier'] = 'constrained'` or `'roomy'`.)*
 3. Add the measured budget and hysteresis.
 4. Uplink adaptation. Try temporal SVC.
 

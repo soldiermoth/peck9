@@ -190,6 +190,7 @@ function mountScene(opts: SceneOpts) {
   if (!slot || !view) return;
   renderScene(slot, view, creds?.playerId ?? null, room, opts);
   room?.setPlayers(view.players.map((p) => p.id));
+  room?.setCenter(opts.center);
 }
 
 function bindCommon() {
@@ -445,6 +446,7 @@ function results(final: boolean) {
     ${sheetHtml()}`;
   app.querySelectorAll<HTMLElement>('.mc').forEach((el) => el.replaceWith(miniCart(v, el.dataset.pid!, myId, room, 70)));
   room?.setPlayers(v.players.map((p) => p.id));
+  room?.setCenter(null); // results: everyone in small carts
   app.querySelector('#next')?.addEventListener('click', () => { markSeenHole(h.hole); render(); });
   app.querySelector('#again')?.addEventListener('click', start);
   bindCommon();

@@ -10,6 +10,8 @@ import { captureMicrophone, type MicrophoneCapture } from './av/capture-micropho
 import { publishCanvas } from './av/publish-canvas.ts';
 import { watchVideo, type VideoWatcher } from './av/watch-video.ts';
 import { listenAudio, whenRunning, type AudioListener } from './av/listen-audio.ts';
+import { renditionTrack, type RenditionName } from './av/renditions.ts';
+import { browserHints, deviceTier, RenditionPlanner, type DeviceTier } from './adapt.ts';
 
 export interface LiveInfo { mode: 'caprid' | 'sse'; url?: string; token?: string; cams?: string[]; canPublish?: boolean }
 
@@ -29,6 +31,8 @@ interface Remote {
   onScreen: boolean;
   /** Whether their video was showing when it paused, so the cart keeps its last frame instead of their initial. */
   liveAtPause: boolean;
+  /** The rendition the planner wants for them. */
+  rendition: RenditionName;
 }
 
 export class VideoRoom {
@@ -51,6 +55,10 @@ export class VideoRoom {
   private wanted: string[] = [];
   private transport = withWebSocketFallback();
   private visibility?: IntersectionObserver;
+  private planner = new RenditionPlanner();
+  /** Set from what the device reports when video starts. */
+  tier: DeviceTier = 'roomy';
+  private replanTimer?: ReturnType<typeof setTimeout>;
 
   constructor(private me: string, private fetchLive: () => Promise<LiveInfo>) {}
 
@@ -110,11 +118,11 @@ export class VideoRoom {
     let wasLive = r.liveAtPause;
     // Waits (as long as it takes) for that person to turn their camera on.
     watchVideo(this.subscriber, r.ns, r.canvas, {
-      clock: r.clock, signal: video.signal,
+      clock: r.clock, signal: video.signal, track: renditionTrack(r.rendition),
       onShown: () => { r.lastShown = Date.now(); if (!wasLive) { wasLive = true; this.onChange(); } },
     }).then((w) => {
       if (video.signal.aborted || r.video !== video) w.stop();
-      else r.watcher = w;
+      else { r.watcher = w; w.setTrack(renditionTrack(r.rendition)); } // the plan may have moved on while it started
     }).catch((e) => { if (!video.signal.aborted) console.warn('[video] watch', id, e); });
   }
 
@@ -172,6 +180,8 @@ export class VideoRoom {
         url: this.live.url, getToken: this.token, createTransport: this.transport, signal,
       });
       this.joined = true;
+      this.tier = deviceTier(browserHints());
+      console.info(`[video] device tier: ${this.tier}`);
       // Pause video that can't be seen: a background tab, or a cart scrolled (or swapped) off screen.
       document.addEventListener('visibilitychange', this.syncAllVideo, { signal });
       this.visibility = new IntersectionObserver((entries) => {
@@ -189,6 +199,30 @@ export class VideoRoom {
     }
   }
 
+  /** Who is in the middle of the green (null in the lobby, at tee-off and between holes). */
+  setCenter(playerId: string | null) {
+    this.planner.setCenter(playerId);
+    this.replan();
+  }
+
+  /** Apply the planner's choice of rendition to every watcher, and plan again when a grace period ends. */
+  private replan = () => {
+    clearTimeout(this.replanTimer);
+    const { renditions, recheckAt } = this.planner.plan([...this.remotes.keys()], this.tier);
+    for (const [id, name] of renditions) {
+      const r = this.remotes.get(id)!;
+      if (r.rendition === name) continue;
+      r.rendition = name;
+      r.watcher?.setTrack(renditionTrack(name));
+    }
+    if (recheckAt !== undefined) this.replanTimer = setTimeout(this.replan, Math.max(0, recheckAt - Date.now()) + 50);
+  };
+
+  /** Which rendition each player is watched at, for debugging and tests. */
+  renditions() {
+    return Object.fromEntries([...this.remotes].map(([id, r]) => [id, { want: r.rendition, playing: r.watcher?.track, paused: !r.video }]));
+  }
+
   /** Keep watchers in sync with the players in the game. */
   setPlayers(ids: string[]) {
     this.wanted = ids.filter((id) => id !== this.me);
@@ -202,7 +236,10 @@ export class VideoRoom {
     const stop = new AbortController();
     const ns = [...this.live.cams, id];
     const clock = createPlayoutClock(); // one clock per person keeps their lips and voice in sync
-    const r: Remote = { canvas: this.canvasFor(id), ns, clock, stop, lastShown: 0, onScreen: true, liveAtPause: false };
+    const r: Remote = {
+      canvas: this.canvasFor(id), ns, clock, stop, lastShown: 0, onScreen: true, liveAtPause: false,
+      rendition: this.planner.plan([id], this.tier).renditions.get(id) ?? 'hi',
+    };
     this.remotes.set(id, r);
     stop.signal.addEventListener('abort', () => {
       this.pauseVideo(r); r.listener?.stop();
@@ -239,6 +276,7 @@ export class VideoRoom {
     this.remotes.clear();
     this.visibility?.disconnect();
     this.visibility = undefined;
+    clearTimeout(this.replanTimer);
     this.subscriber?.close();
     this.subscriber = undefined;
     this.mic?.close();

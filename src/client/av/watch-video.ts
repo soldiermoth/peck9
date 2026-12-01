@@ -42,6 +42,11 @@ export interface WatchVideoOptions {
    * with `stop()`.
    */
   signal?: AbortSignal;
+  /**
+   * The video track to start on, when the catalog lists it among its alternates (an MSF altGroup). Default
+   * `VIDEO_TRACK`. A track the catalog doesn't list falls back to `VIDEO_TRACK`, then to the first video track.
+   */
+  track?: string;
 }
 
 /** Counters of a {@link VideoWatcher}, cumulative. */
@@ -62,6 +67,15 @@ export interface VideoWatcher {
   readonly clock: PlayoutClock;
   readonly sequencer: FrameSequencer;
   readonly stats: Readonly<VideoWatcherStats>;
+  /** The video tracks the catalog offers as alternates of the one playing, including it. */
+  readonly tracks: readonly string[];
+  /** The track playing now, or the one a switch is moving to. */
+  readonly track: string;
+  /**
+   * Move to another alternate track, make-before-break: the current one keeps playing until the new one's first
+   * object, and the player switches decoder config there. A track the catalog doesn't offer is ignored.
+   */
+  setTrack(name: string): void;
   /** Stop drawing, withdraw the want and close the decoder. The clock is left as it is. */
   stop(): Promise<void>;
 }
@@ -114,11 +128,14 @@ export async function watchVideo(
       key: string;
       reader: FrameReader;
       failed: { error: unknown } | undefined;
+      handlers?: WantHandlers;
     }
     // A restart or a move of the video want, after the reader has restarted the sequencer (and with it the clock).
     // Before the player exists it drops the held frames of the old subscription; after, the decoded frames waiting
     // too, at once: on the reset clock they would look due and fill the gap with the old subscription's picture.
     let restarted = () => hold.clear();
+    // A move to another track (a rendition switch) also needs that track's decoder config, set once the player exists.
+    let switched = (_track: string) => {};
     const wantVideo = (name: string): Video => {
       const reader = createFrameReader(sequencer, { onFrame: hold.push });
       const video: Video = { key: `${id}/video/${name}`, reader, failed: undefined };
@@ -132,12 +149,14 @@ export async function watchVideo(
         onSwitched(info) {
           reader.onSwitched(info);
           restarted();
+          switched(info.to.track);
         },
         onError(error) {
           video.failed ??= { error };
           if (started) options.onError?.(error);
         },
       };
+      video.handlers = handlers;
       try {
         subscriber.want(
           video.key,
@@ -157,7 +176,8 @@ export async function watchVideo(
     // Want the catalog and the video track at once: the video does not wait for the catalog's round trips.
     reading = readCatalog(subscriber, `${id}/catalog`, namespace, generations, setup.signal, {});
     reading.catch(() => {});
-    let video = wantVideo(VIDEO_TRACK);
+    const preferred = options.track ?? VIDEO_TRACK;
+    let video = wantVideo(preferred);
     release.push(() => dropVideo(video));
     // Later catalogs change nothing here.
     const { tracks, stop: stopCatalog } = await reading;
@@ -165,10 +185,18 @@ export async function watchVideo(
     catalogStopped = true;
     options.signal?.throwIfAborted();
     const track =
+      tracks.find((candidate) => candidate.name === preferred && candidate.role === 'video') ??
       tracks.find((candidate) => candidate.name === VIDEO_TRACK) ??
       tracks.find((candidate) => candidate.role === 'video');
     if (!track?.codec) throw new Error(`The catalog at ${namespace.join('/')} lists no ${VIDEO_TRACK} track`);
-    if (track.name !== VIDEO_TRACK) {
+    // The alternates of the track playing: the catalog's other video tracks in its altGroup.
+    const alternates = tracks.filter(
+      (candidate) =>
+        candidate.role === 'video' &&
+        candidate.codec &&
+        (candidate.name === track.name || (track.altGroup !== undefined && candidate.altGroup === track.altGroup)),
+    );
+    if (track.name !== preferred) {
       dropVideo(video);
       hold.clear();
       sequencer.restart();
@@ -215,6 +243,11 @@ export async function watchVideo(
       },
     };
     restarted = () => player.reset();
+    switched = (name) => {
+      const next = alternates.find((candidate) => candidate.name === name);
+      if (next) player.configure(videoDecoderConfigFromTrack(next));
+    };
+    let current = track.name;
     started = true;
     hold.release((frame) => {
       if (frame.discontinuity) discontinuities++;
@@ -225,6 +258,20 @@ export async function watchVideo(
       clock,
       sequencer,
       stats,
+      tracks: alternates.map((candidate) => candidate.name),
+      get track() {
+        return current;
+      },
+      setTrack(name) {
+        if (name === current || !alternates.some((candidate) => candidate.name === name)) return;
+        current = name;
+        // Same key, another track: the supervised subscriber moves the subscription make-before-break.
+        subscriber.want(
+          video.key,
+          { namespace, track: name, parameters: mediaSubscribeParameters('video'), generations },
+          video.handlers,
+        );
+      },
       async stop() {
         dropVideo(video);
         player.close();

@@ -12,7 +12,6 @@ import {
   type LocFrame,
   locTrackProperties,
   MEDIA_TIMELINE_TRACK,
-  VIDEO_TRACK,
   type VideoTrackInfo,
   videoTrackFromDecoderConfig,
 } from '@caprid/moq-media';
@@ -28,9 +27,7 @@ import {
 } from '@caprid/relay/media';
 import type { MicrophoneCapture } from './capture-microphone.js';
 import { encodeMicrophone, type MicrophoneEncoding, microphoneOpus } from './publish-microphone.js';
-
-/** The longest stretch between video keyframes; the writer can ask for one sooner. */
-const KEYFRAME_INTERVAL_US = 1_000_000;
+import { type Rendition, RENDITIONS, VIDEO_ALT_GROUP } from './renditions.js';
 
 function wait(milliseconds: number, signal: AbortSignal): Promise<void> {
   signal.throwIfAborted();
@@ -65,14 +62,18 @@ export interface PublishCanvasOptions {
 }
 
 /**
- * Publish a live canvas using WebCodecs directly: fixed-size AVC, 30 fps, a keyframe at least every second and whenever
- * the video track's frame writer needs one. With a microphone, also mono Opus in 20 ms frames, one group per frame.
- * Video is stamped with `clock.now()` at capture and audio through the microphone's calibrated timeline, so both share
- * one broadcast timeline. A media timeline track maps each video group's keyframe to its capture time as Unix-epoch
- * time (msf-01 §7). Frame writers from `@caprid/relay/media` map the encoders' output onto groups, and a catalog service
- * and a document service serve the catalog and the timeline on every relay subscription.
+ * Publish a live canvas using WebCodecs directly, as one AVC track per rendition in `RENDITIONS` (renditions.ts):
+ * alternates sharing a catalog altGroup, so each viewer subscribes to the one that suits it. Each rendition has its own
+ * encoder, size, frame rate and keyframe cadence, and is captured only while it has demand, so a rendition nobody
+ * watches costs nothing. Every rendition is captured briefly at the start regardless, to learn its decoder config for
+ * the catalog. A rendition this browser cannot encode is left out; the first one is required. With a microphone, also
+ * mono Opus in 20 ms frames, one group per frame.
+ * Video is stamped with `clock.now()` at capture and audio through the microphone's calibrated timeline, so all tracks
+ * share one broadcast timeline. A media timeline track maps each group of the first rendition to its capture time as
+ * Unix-epoch time (msf-01 §7). Frame writers from `@caprid/relay/media` map the encoders' output onto groups, and a
+ * catalog service and a document service serve the catalog and the timeline on every relay subscription.
  * The caller owns drawing/capture and the connection. Use a fresh publisher/namespace for each run.
- * Abort stops this example; encoder errors, configuration changes, and a track that ends are fatal. A transport that
+ * Abort stops publishing; encoder errors, configuration changes, and a track that ends are fatal. A transport that
  * falls behind costs dropped frames, and a failed group costs the frames until the next keyframe.
  */
 export async function publishCanvas(
@@ -91,17 +92,32 @@ export async function publishCanvas(
   const fail = (error: unknown) => lifetime.abort(error);
   void publisher.closed.then(({ error }) => fail(error ?? new Error('Publisher closed')));
   const tracks: RelayTrackWriter[] = [];
-  let videoWriter: FrameWriter<LocFrame> | undefined;
   let audioEncoding: MicrophoneEncoding | undefined;
-  let encoder: VideoEncoder | undefined;
   let audio: AudioTrackInfo | undefined;
-  let video: VideoTrackInfo | undefined;
   let catalog: CatalogService | undefined;
   let catalogBytes: Uint8Array | undefined;
   const serving: Promise<void>[] = [];
-  /** Set when the video writer comes to need a keyframe; the capture loop forces the next one. */
-  let forceKeyframe = false;
-  // A frame writer reports what became of each frame instead of raising: only a track that ended stops the example.
+
+  /** One rendition being published. */
+  interface Encoding {
+    spec: Rendition;
+    config: VideoEncoderConfig;
+    track: RelayTrackWriter;
+    writer: FrameWriter<LocFrame>;
+    encoder: VideoEncoder;
+    /** The frames come from here: the canvas itself, or a downscaled copy of it. */
+    source: HTMLCanvasElement | OffscreenCanvas;
+    /** Its catalog entry, once the encoder has output a decoder config. */
+    video?: VideoTrackInfo;
+    /** Set when the frame writer comes to need a keyframe; the capture loop forces the next one. */
+    forceKeyframe: boolean;
+    lastKeyframeUs: number;
+    /** Capture on every `everyTicks`-th tick of the 30 fps loop. */
+    everyTicks: number;
+  }
+  const encodings: Encoding[] = [];
+
+  // A frame writer reports what became of each frame instead of raising: only a track that ended stops publishing.
   const check = (outcome: FrameOutcome) => {
     if (outcome.kind === 'ended' && !signal.aborted) fail(outcome.error);
   };
@@ -109,25 +125,33 @@ export async function publishCanvas(
     if (!signal.aborted) fail(error);
   };
   const shutdown = () => {
-    if (encoder && encoder.state !== 'closed') encoder.close();
+    for (const e of encodings) if (e.encoder.state !== 'closed') e.encoder.close();
     for (const track of tracks) track.close();
   };
   signal.addEventListener('abort', shutdown, { once: true });
 
   try {
     signal.throwIfAborted();
-    const config = {
-      codec: 'avc1.42001f',
-      width: canvas.width,
-      height: canvas.height,
-      bitrate: 350_000, // plenty for 320x240 at 30 fps; 1.5 Mbps was ~4x what this size needs
-      framerate: 30,
-      latencyMode: 'realtime',
-      avc: { format: 'avc' },
-    } as const satisfies VideoEncoderConfig;
-    const { supported } = await VideoEncoder.isConfigSupported(config);
-    signal.throwIfAborted();
-    if (!supported) throw new Error('This browser cannot encode the canvas with the example AVC configuration');
+    const configFor = (spec: Rendition) =>
+      ({
+        codec: 'avc1.42001f',
+        width: spec.width,
+        height: spec.height,
+        bitrate: spec.bitrate,
+        framerate: spec.framerate,
+        latencyMode: 'realtime',
+        avc: { format: 'avc' },
+      }) as const satisfies VideoEncoderConfig;
+    // The first rendition is the canvas as drawn; it must encode. Later ones are optional extras.
+    const specs: { spec: Rendition; config: VideoEncoderConfig }[] = [];
+    for (const [index, spec] of RENDITIONS.entries()) {
+      const config = configFor(index === 0 ? { ...spec, width: canvas.width, height: canvas.height } : spec);
+      const { supported } = await VideoEncoder.isConfigSupported(config);
+      signal.throwIfAborted();
+      if (supported) specs.push({ spec, config });
+      else if (index === 0) throw new Error('This browser cannot encode the canvas with the AVC configuration');
+      else console.warn(`[video] skipping the ${spec.name} rendition: this browser cannot encode it`);
+    }
     const opus = microphone && (await microphoneOpus(microphone, signal));
     audio = opus?.track;
     const register = (track: string, media: PublishProperty[] = []) => {
@@ -143,76 +167,93 @@ export async function publishCanvas(
       return writer;
     };
     const catalogTrack = register(CATALOG_TRACK);
-    // Media tracks get the media tier's delivery timeouts, so a stall costs stale frames rather than lasting latency.
-    const track = register(VIDEO_TRACK, mediaTrackProperties('video', { keyframeIntervalUs: KEYFRAME_INTERVAL_US }));
     const audioTrack = audio && register(AUDIO_TRACK, mediaTrackProperties('audio'));
     const timelineTrack = register(MEDIA_TIMELINE_TRACK);
-    // A keyframe opens each group, deltas join it. When the transport falls behind, the writer drops its backlog and
-    // asks for a keyframe; so does every new relay subscription, rather than wait out the 1 s interval.
-    const writer = createFrameWriter<LocFrame>(track, {
-      onKeyframeNeeded: () => {
-        forceKeyframe = true;
-      },
-    });
-    videoWriter = writer;
-    // The timeline is state-shaped like the catalog, but its document changes: one entry per video group that opened
-    // on the relay, each new document a new group (spec/media-layer.md).
+    // The timeline is state-shaped like the catalog, but its document changes: one entry per group of the first
+    // rendition that opened on the relay, each new document a new group (spec/media-layer.md).
     const mediaTimeline = createMediaTimeline();
     const timeline = createDocumentService(timelineTrack);
     serving.push(timeline.serve({ signal }).catch(rejected));
-    encoder = new VideoEncoder({
-      error: fail,
-      output(chunk, metadata) {
-        if (signal.aborted) return;
-        try {
-          // WebCodecs need not repeat the config on later output callbacks.
-          if (metadata?.decoderConfig) {
-            // A decoder config carries no bitrate or framerate; take them from the encoder config.
-            const nextVideo: VideoTrackInfo = {
-              ...videoTrackFromDecoderConfig(metadata.decoderConfig),
-              bitrate: config.bitrate,
-              framerate: config.framerate,
-            };
-            const nextCatalogBytes = buildMsfCatalog({
-              namespace,
-              video: nextVideo,
-              ...(audio ? { audio } : {}),
-              ...(options.data ? { data: options.data } : {}),
-              mediaTimeline: {},
-            });
-            if (
-              catalogBytes &&
-              (catalogBytes.length !== nextCatalogBytes.length ||
-                catalogBytes.some((byte, index) => byte !== nextCatalogBytes[index]))
-            ) {
-              throw new Error('Decoder configuration changed; start a fresh publishing session');
-            }
-            video = nextVideo;
-            if (!catalog) {
-              catalogBytes = nextCatalogBytes;
-              catalog = createCatalogService(catalogTrack, catalogBytes);
-              serving.push(catalog.serve({ signal }).catch(rejected));
-            }
-          }
-          if (!video?.initData) throw new Error('The first encoded chunk must include AVC decoder configuration');
-          const frame = chunkToLocFrame(chunk, { videoConfig: video.initData });
-          // WebCodecs does not await an output callback: the writer serves frames in order and bounds the backlog.
-          writer
-            .write(frame)
-            .then((outcome) => {
-              check(outcome);
-              // The keyframe is out: the group is a place a viewer can seek to.
-              if (outcome.kind === 'sent' && frame.key && outcome.groupId !== undefined) {
-                timeline.update(mediaTimeline.add({ timestampUs: frame.timestampUs, group: outcome.groupId }));
+
+    // The catalog lists every rendition, so it waits until each encoder has output its decoder config.
+    const publishCatalog = () => {
+      if (encodings.some((e) => !e.video)) return;
+      const [first, ...rest] = encodings.map((e) => e.video!);
+      const nextCatalogBytes = buildMsfCatalog({
+        namespace,
+        video: first,
+        ...(audio ? { audio } : {}),
+        media: rest.map((video) => ({ role: 'video' as const, ...video })),
+        ...(options.data ? { data: options.data } : {}),
+        mediaTimeline: {},
+      });
+      if (
+        catalogBytes &&
+        (catalogBytes.length !== nextCatalogBytes.length ||
+          catalogBytes.some((byte, index) => byte !== nextCatalogBytes[index]))
+      ) {
+        throw new Error('Decoder configuration changed; start a fresh publishing session');
+      }
+      if (!catalog) {
+        catalogBytes = nextCatalogBytes;
+        catalog = createCatalogService(catalogTrack, catalogBytes);
+        serving.push(catalog.serve({ signal }).catch(rejected));
+      }
+    };
+
+    for (const [index, { spec, config }] of specs.entries()) {
+      // Media tracks get the media tier's delivery timeouts, so a stall costs stale frames rather than lasting latency.
+      const track = register(spec.track, mediaTrackProperties('video', { keyframeIntervalUs: spec.keyframeIntervalUs }));
+      const source = index === 0 ? canvas : new OffscreenCanvas(spec.width, spec.height);
+      const e: Encoding = {
+        spec, config, track, source,
+        // A keyframe opens each group, deltas join it. When the transport falls behind, the writer drops its backlog
+        // and asks for a keyframe; so does every new relay subscription, rather than wait out the interval.
+        writer: createFrameWriter<LocFrame>(track, { onKeyframeNeeded: () => { e.forceKeyframe = true; } }),
+        encoder: new VideoEncoder({
+          error: fail,
+          output(chunk, metadata) {
+            if (signal.aborted) return;
+            try {
+              // WebCodecs need not repeat the config on later output callbacks.
+              if (metadata?.decoderConfig) {
+                // A decoder config carries no bitrate or framerate; take them from the encoder config.
+                const next: VideoTrackInfo = {
+                  ...videoTrackFromDecoderConfig(metadata.decoderConfig),
+                  name: spec.track,
+                  bitrate: config.bitrate,
+                  framerate: config.framerate,
+                  altGroup: VIDEO_ALT_GROUP,
+                };
+                const changed = !!e.video;
+                e.video = next;
+                if (changed || !catalog) publishCatalog();
               }
-            })
-            .catch(rejected);
-        } catch (error) {
-          fail(error);
-        }
-      },
-    });
-    encoder.configure(config);
+              if (!e.video?.initData) throw new Error('The first encoded chunk must include AVC decoder configuration');
+              const frame = chunkToLocFrame(chunk, { videoConfig: e.video.initData });
+              // WebCodecs does not await an output callback: the writer serves frames in order and bounds the backlog.
+              e.writer
+                .write(frame)
+                .then((outcome) => {
+                  check(outcome);
+                  // The keyframe is out: the group is a place a viewer can seek to.
+                  if (index === 0 && outcome.kind === 'sent' && frame.key && outcome.groupId !== undefined) {
+                    timeline.update(mediaTimeline.add({ timestampUs: frame.timestampUs, group: outcome.groupId }));
+                  }
+                })
+                .catch(rejected);
+            } catch (error) {
+              fail(error);
+            }
+          },
+        }),
+        forceKeyframe: false,
+        lastKeyframeUs: Number.NEGATIVE_INFINITY,
+        everyTicks: Math.max(1, Math.round(30 / spec.framerate)),
+      };
+      e.encoder.configure(config);
+      encodings.push(e);
+    }
     if (microphone && audioTrack && opus) {
       audioEncoding = encodeMicrophone(microphone, audioTrack, opus.config, {
         signal,
@@ -220,22 +261,27 @@ export async function publishCanvas(
         onError: rejected,
       });
     }
-    let lastKeyframeUs = Number.NEGATIVE_INFINITY;
-    while (!signal.aborted) {
-      // Bootstrap the catalog, then capture only with demand and space downstream.
-      // Skipping raw capture preserves every encoded delta already waiting in the writer.
-      if ((!video || track.hasDemand) && encoder.encodeQueueSize < 2 && writer.backlog === 0) {
-        const timestamp = clock.now();
-        const keyFrame = forceKeyframe || timestamp - lastKeyframeUs >= KEYFRAME_INTERVAL_US;
-        const frame = new VideoFrame(canvas, { timestamp });
-        try {
-          if (keyFrame) {
-            forceKeyframe = false;
-            lastKeyframeUs = timestamp;
+    for (let tick = 0; !signal.aborted; tick++) {
+      const timestamp = clock.now();
+      for (const e of encodings) {
+        if (tick % e.everyTicks !== 0) continue;
+        // Bootstrap the catalog, then capture only with demand and space downstream.
+        // Skipping raw capture preserves every encoded delta already waiting in the writer.
+        if ((!catalog || e.track.hasDemand) && e.encoder.encodeQueueSize < 2 && e.writer.backlog === 0) {
+          if (e.source !== canvas) {
+            (e.source as OffscreenCanvas).getContext('2d')!.drawImage(canvas, 0, 0, e.spec.width, e.spec.height);
           }
-          encoder.encode(frame, { keyFrame });
-        } finally {
-          frame.close();
+          const keyFrame = e.forceKeyframe || timestamp - e.lastKeyframeUs >= e.spec.keyframeIntervalUs;
+          const frame = new VideoFrame(e.source, { timestamp });
+          try {
+            if (keyFrame) {
+              e.forceKeyframe = false;
+              e.lastKeyframeUs = timestamp;
+            }
+            e.encoder.encode(frame, { keyFrame });
+          } finally {
+            frame.close();
+          }
         }
       }
       await wait(1000 / 30, signal);
@@ -245,6 +291,6 @@ export async function publishCanvas(
     lifetime.abort(new Error('Canvas publishing finished'));
     shutdown();
     signal.removeEventListener('abort', shutdown);
-    await Promise.allSettled([videoWriter?.close(), audioEncoding?.close(), ...serving]);
+    await Promise.allSettled([...encodings.map((e) => e.writer.close()), audioEncoding?.close(), ...serving]);
   }
 }
