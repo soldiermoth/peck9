@@ -1,6 +1,6 @@
 # Adaptive video subscription (low bandwidth / low CPU)
 
-Status: investigation and proposed design. Nothing here is built yet.
+Status: rollout steps 1–3 are built and tested live (see Rollout order). Steps 4 and the open questions remain.
 
 ## Where the app stands today
 
@@ -82,7 +82,7 @@ Turn-driven hi/lo toggling therefore only happens on constrained devices, where 
 
 1. **Lower the bitrate to about 350 kbps and unsubscribe video that isn't visible or is in a background tab.** This is small, needs no protocol work, and gives the biggest win.
 2. Add the lo rendition and the allocator with priors only: everyone on hi, with lo for the carts around the circle on devices whose priors (`saveData`, slow `effectiveType`, few cores, low memory) say they're constrained. Include the 5 s downgrade grace period. *(Built: `src/client/adapt.ts`, `src/client/av/renditions.ts`. Priorities stay at the SDK defaults for now: on moq-relay 0.17 changing one means resubscribing, which isn't worth a switch on every turn until measurements show congestion. Force a tier for testing with `localStorage['p9:videoTier'] = 'constrained'` or `'roomy'`.)*
-3. Add the measured budget and hysteresis.
+3. Add the measured budget and hysteresis. *(Built: `TierController` and `judgeHealth` in `src/client/adapt.ts`, sampled each second by `VideoRoom.sampleHealth`. It moves one tier at a time along `minimal` (everyone at lo, a new tier) < `constrained` < `roomy`. A second is bad when CPU pressure is serious or critical, long tasks take over 30% of the main thread, over 10% of decoded frames are late, or any gap or catch-up happens. 2 s of bad seconds steps down; 10 s of good ones steps up, and that wait doubles (up to 2 min) after a step up that fails within 10 s. Samples are ignored for 3 s after any step or rendition switch, and while no video plays or the page is hidden. Save-Data caps the tier where it starts; the `p9:videoTier` override pins it. Not built yet: per-want goodput, the decode queue, audio-only for others, and cutting the grace period short. Tested on Render with a busy loop holding 41% of one tab's main thread: roomy → constrained in 2.8 s, → minimal 6 s later, then back up 11.6 s and 25.6 s after the load stopped. The other tab stayed roomy.)*
 4. Uplink adaptation. Try temporal SVC.
 
 ### Open questions
