@@ -11,7 +11,7 @@ import { publishCanvas } from './av/publish-canvas.ts';
 import { watchVideo, type VideoWatcher } from './av/watch-video.ts';
 import { listenAudio, whenRunning, type AudioListener } from './av/listen-audio.ts';
 import { renditionTrack, type RenditionName } from './av/renditions.ts';
-import { browserHints, deviceTier, RenditionPlanner, type DeviceTier } from './adapt.ts';
+import { browserHints, judgeHealth, RenditionPlanner, TierController, tierRange, type DeviceTier, type HealthSample } from './adapt.ts';
 
 export interface LiveInfo { mode: 'caprid' | 'sse'; url?: string; token?: string; cams?: string[]; canPublish?: boolean }
 
@@ -33,6 +33,9 @@ interface Remote {
   liveAtPause: boolean;
   /** The rendition the planner wants for them. */
   rendition: RenditionName;
+  /** The watcher's counters at the last health sample, and until when its numbers don't count (it just started or switched). */
+  seen?: { watcher: VideoWatcher; shown: number; late: number; gaps: number };
+  settleUntil: number;
 }
 
 export class VideoRoom {
@@ -56,9 +59,15 @@ export class VideoRoom {
   private transport = withWebSocketFallback();
   private visibility?: IntersectionObserver;
   private planner = new RenditionPlanner();
-  /** Set from what the device reports when video starts. */
+  /** Starts from what the device reports when video starts, then follows measurements. */
   tier: DeviceTier = 'roomy';
+  private controller = new TierController('roomy');
   private replanTimer?: ReturnType<typeof setTimeout>;
+  private longTaskMs = 0;
+  private pressure: HealthSample['pressure'];
+  private lastSample = 0;
+  /** The last health verdict, for debugging. */
+  lastHealth: { bad: boolean; reason?: string } = { bad: false };
 
   constructor(private me: string, private fetchLive: () => Promise<LiveInfo>) {}
 
@@ -122,7 +131,7 @@ export class VideoRoom {
       onShown: () => { r.lastShown = Date.now(); if (!wasLive) { wasLive = true; this.onChange(); } },
     }).then((w) => {
       if (video.signal.aborted || r.video !== video) w.stop();
-      else { r.watcher = w; w.setTrack(renditionTrack(r.rendition)); } // the plan may have moved on while it started
+      else { r.watcher = w; r.settleUntil = Date.now() + 3000; w.setTrack(renditionTrack(r.rendition)); } // the plan may have moved on while it started
     }).catch((e) => { if (!video.signal.aborted) console.warn('[video] watch', id, e); });
   }
 
@@ -180,8 +189,11 @@ export class VideoRoom {
         url: this.live.url, getToken: this.token, createTransport: this.transport, signal,
       });
       this.joined = true;
-      this.tier = deviceTier(browserHints());
-      console.info(`[video] device tier: ${this.tier}`);
+      const range = tierRange(browserHints());
+      this.tier = range.start;
+      this.controller = new TierController(range.start, range);
+      console.info(`[video] device tier: ${this.tier} (may move between ${range.floor} and ${range.ceiling})`);
+      this.watchHealth(signal);
       // Pause video that can't be seen: a background tab, or a cart scrolled (or swapped) off screen.
       document.addEventListener('visibilitychange', this.syncAllVideo, { signal });
       this.visibility = new IntersectionObserver((entries) => {
@@ -213,6 +225,7 @@ export class VideoRoom {
       const r = this.remotes.get(id)!;
       if (r.rendition === name) continue;
       r.rendition = name;
+      r.settleUntil = Date.now() + 3000;
       r.watcher?.setTrack(renditionTrack(name));
     }
     if (recheckAt !== undefined) this.replanTimer = setTimeout(this.replan, Math.max(0, recheckAt - Date.now()) + 50);
@@ -220,8 +233,59 @@ export class VideoRoom {
 
   /** Which rendition each player is watched at, for debugging and tests. */
   renditions() {
-    return Object.fromEntries([...this.remotes].map(([id, r]) => [id, { want: r.rendition, playing: r.watcher?.track, paused: !r.video }]));
+    return {
+      tier: this.tier, health: this.lastHealth, upAfterMs: this.controller.upAfterMs,
+      players: Object.fromEntries([...this.remotes].map(([id, r]) => [id, { want: r.rendition, playing: r.watcher?.track, paused: !r.video }])),
+    };
   }
+
+  /** Long tasks and CPU pressure, plus a sample of the watchers every second (docs/video-adaptation.md, step 3). */
+  private watchHealth(signal: AbortSignal) {
+    try {
+      const po = new PerformanceObserver((list) => { for (const e of list.getEntries()) this.longTaskMs += e.duration; });
+      po.observe({ type: 'longtask', buffered: false });
+      signal.addEventListener('abort', () => po.disconnect());
+    } catch {} // Safari has no long-task timing
+    const Pressure = (globalThis as any).PressureObserver;
+    if (Pressure) {
+      try {
+        const obs = new Pressure((records: { state: HealthSample['pressure'] }[]) => { this.pressure = records.at(-1)?.state; });
+        obs.observe('cpu', { sampleInterval: 1000 }).catch(() => {});
+        signal.addEventListener('abort', () => obs.disconnect());
+      } catch {}
+    }
+    this.lastSample = Date.now();
+    const tick = setInterval(this.sampleHealth, 1000);
+    signal.addEventListener('abort', () => clearInterval(tick));
+  }
+
+  private sampleHealth = () => {
+    const now = Date.now();
+    const sample: HealthSample = { shown: 0, late: 0, gaps: 0, longTaskMs: this.longTaskMs, intervalMs: now - this.lastSample, pressure: this.pressure };
+    this.longTaskMs = 0;
+    this.lastSample = now;
+    let watching = 0;
+    for (const r of this.remotes.values()) {
+      const w = r.watcher;
+      if (!w || !r.video) { r.seen = undefined; continue; }
+      const prev = r.seen;
+      r.seen = { watcher: w, shown: w.stats.shown, late: w.stats.late, gaps: w.stats.discontinuities };
+      if (prev?.watcher !== w || now < r.settleUntil) continue;
+      watching++;
+      sample.shown += r.seen.shown - prev.shown;
+      sample.late += r.seen.late - prev.late;
+      sample.gaps += r.seen.gaps - prev.gaps;
+    }
+    // Nothing to judge by: no video playing, or the page in the background (where timers and decoding are throttled).
+    if (!watching || document.visibilityState !== 'visible') { this.controller.idle(); return; }
+    this.lastHealth = judgeHealth(sample);
+    const was = this.tier;
+    const next = this.controller.sample(this.lastHealth.bad, now);
+    if (!next) return;
+    this.tier = next;
+    console.info(`[video] tier ${was} → ${next}: ${this.lastHealth.bad ? this.lastHealth.reason : 'headroom for 10 s or more'}`);
+    this.replan();
+  };
 
   /** Keep watchers in sync with the players in the game. */
   setPlayers(ids: string[]) {
@@ -237,7 +301,7 @@ export class VideoRoom {
     const ns = [...this.live.cams, id];
     const clock = createPlayoutClock(); // one clock per person keeps their lips and voice in sync
     const r: Remote = {
-      canvas: this.canvasFor(id), ns, clock, stop, lastShown: 0, onScreen: true, liveAtPause: false,
+      canvas: this.canvasFor(id), ns, clock, stop, lastShown: 0, onScreen: true, liveAtPause: false, settleUntil: 0,
       rendition: this.planner.plan([id], this.tier).renditions.get(id) ?? 'hi',
     };
     this.remotes.set(id, r);

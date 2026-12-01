@@ -1,9 +1,13 @@
-// Picks which video rendition to watch for each player (docs/video-adaptation.md, rollout step 2).
-// For now it goes by what the device reports at the start; live network and CPU measurements come later.
+// Picks which video rendition to watch for each player (docs/video-adaptation.md, rollout steps 2 and 3).
+// The device's own report picks where to start; live measurements of late frames, gaps and CPU load move it from there.
 import type { RenditionName } from './av/renditions.ts';
 
-/** `roomy`: watch everyone at hi. `constrained`: only the cart in the middle at hi. */
-export type DeviceTier = 'roomy' | 'constrained';
+/** `roomy`: watch everyone at hi. `constrained`: only the cart in the middle at hi. `minimal`: everyone at lo. */
+export type DeviceTier = 'minimal' | 'constrained' | 'roomy';
+
+/** From least to most video. */
+export const TIERS: readonly DeviceTier[] = ['minimal', 'constrained', 'roomy'];
+const isTier = (t: unknown): t is DeviceTier => TIERS.includes(t as DeviceTier);
 
 export interface DeviceHints {
   /** `navigator.connection.saveData` */
@@ -19,12 +23,20 @@ export interface DeviceHints {
 }
 
 export function deviceTier(h: DeviceHints): DeviceTier {
-  if (h.override === 'roomy' || h.override === 'constrained') return h.override;
-  if (h.saveData) return 'constrained';
-  if (h.effectiveType && ['slow-2g', '2g', '3g'].includes(h.effectiveType)) return 'constrained';
+  if (isTier(h.override)) return h.override;
+  if (h.saveData) return 'minimal';
+  if (h.effectiveType === 'slow-2g' || h.effectiveType === '2g') return 'minimal';
+  if (h.effectiveType === '3g') return 'constrained';
   if (h.cores !== undefined && h.cores <= 2) return 'constrained';
   if (h.memoryGb !== undefined && h.memoryGb <= 2) return 'constrained';
   return 'roomy';
+}
+
+/** Where measurements may move the tier: an override pins it, and Save-Data caps it where it starts. */
+export function tierRange(h: DeviceHints): { start: DeviceTier; floor: DeviceTier; ceiling: DeviceTier } {
+  const start = deviceTier(h);
+  if (isTier(h.override)) return { start, floor: start, ceiling: start };
+  return { start, floor: 'minimal', ceiling: h.saveData ? start : 'roomy' };
 }
 
 /** What this browser reports about itself. */
@@ -70,6 +82,7 @@ export class RenditionPlanner {
     const renditions = new Map<string, RenditionName>();
     let recheckAt: number | undefined;
     for (const id of players) {
+      if (tier === 'minimal') { renditions.set(id, 'lo'); continue; }
       if (tier === 'roomy' || id === this.center) { renditions.set(id, 'hi'); continue; }
       const until = this.hiUntil.get(id);
       if (until !== undefined && until > now) {
@@ -81,5 +94,103 @@ export class RenditionPlanner {
       }
     }
     return recheckAt === undefined ? { renditions } : { renditions, recheckAt };
+  }
+}
+
+/** One second of what the watchers and the page measured, summed over every video being watched. */
+export interface HealthSample {
+  /** Frames drawn. */
+  shown: number;
+  /** Frames decoded too late to draw (the clock had moved past them). */
+  late: number;
+  /** Gaps and catch-ups: objects that never came, or a subscription that fell so far behind it restarted. */
+  gaps: number;
+  /** Time the main thread spent in long tasks (over 50 ms each). */
+  longTaskMs: number;
+  /** How long the sample covers. */
+  intervalMs: number;
+  /** The Compute Pressure API's CPU state, where the browser has it. */
+  pressure?: 'nominal' | 'fair' | 'serious' | 'critical';
+}
+
+/** Whether a sample says the device or its connection is falling behind, and why. */
+export function judgeHealth(s: HealthSample): { bad: boolean; reason?: string } {
+  if (s.pressure === 'serious' || s.pressure === 'critical') return { bad: true, reason: `CPU pressure ${s.pressure}` };
+  if (s.longTaskMs > 0.3 * s.intervalMs) return { bad: true, reason: `main thread busy ${Math.round((100 * s.longTaskMs) / s.intervalMs)}%` };
+  const decoded = s.shown + s.late;
+  if (decoded >= 10 && s.late > 0.1 * decoded) return { bad: true, reason: `${s.late} of ${decoded} frames late` };
+  if (s.gaps > 0) return { bad: true, reason: `${s.gaps} gap${s.gaps > 1 ? 's' : ''} or catch-up${s.gaps > 1 ? 's' : ''}` };
+  return { bad: false };
+}
+
+export interface TierControllerOptions {
+  floor?: DeviceTier;
+  ceiling?: DeviceTier;
+  /** How long things must stay bad before stepping down. */
+  downAfterMs?: number;
+  /** How long things must stay good before stepping up, at first. */
+  upAfterMs?: number;
+  /** The longest the wait to step up grows to. */
+  maxUpAfterMs?: number;
+  /** After a step, samples are ignored this long: the switch itself causes a gap and a burst of new keyframes. */
+  settleMs?: number;
+}
+
+/**
+ * Moves the tier from measurements: down one step after about 2 s of bad samples, up one step after 10 s of good ones.
+ * A step up that is followed by a step down within the first wait doubles the wait (up to 2 minutes), so a device at
+ * the edge doesn't flap.
+ */
+export class TierController {
+  private badSince?: number;
+  private goodSince?: number;
+  private settleUntil = 0;
+  private lastUpAt?: number;
+  private readonly floor: number;
+  private readonly ceiling: number;
+  private readonly downAfterMs: number;
+  private readonly baseUpAfterMs: number;
+  private readonly maxUpAfterMs: number;
+  private readonly settleMs: number;
+  upAfterMs: number;
+
+  constructor(public tier: DeviceTier, o: TierControllerOptions = {}) {
+    this.floor = TIERS.indexOf(o.floor ?? 'minimal');
+    this.ceiling = TIERS.indexOf(o.ceiling ?? 'roomy');
+    this.downAfterMs = o.downAfterMs ?? 2000;
+    this.upAfterMs = this.baseUpAfterMs = o.upAfterMs ?? 10_000;
+    this.maxUpAfterMs = o.maxUpAfterMs ?? 120_000;
+    this.settleMs = o.settleMs ?? 3000;
+  }
+
+  /** Nothing to measure (no video playing, or the page in the background): start the streaks again. */
+  idle() { this.badSince = this.goodSince = undefined; }
+
+  /** Feed one sample. Returns the new tier when it changes. */
+  sample(bad: boolean, now: number): DeviceTier | undefined {
+    if (now < this.settleUntil) return;
+    const i = TIERS.indexOf(this.tier);
+    if (bad) {
+      this.goodSince = undefined;
+      this.badSince ??= now;
+      if (now - this.badSince < this.downAfterMs || i <= this.floor) return;
+      if (this.lastUpAt !== undefined && now - this.lastUpAt < this.baseUpAfterMs) {
+        this.upAfterMs = Math.min(this.upAfterMs * 2, this.maxUpAfterMs);
+      }
+      this.lastUpAt = undefined;
+      return this.step(i - 1, now);
+    }
+    this.badSince = undefined;
+    this.goodSince ??= now;
+    if (now - this.goodSince < this.upAfterMs || i >= this.ceiling) return;
+    this.lastUpAt = now;
+    return this.step(i + 1, now);
+  }
+
+  private step(i: number, now: number) {
+    this.tier = TIERS[i]!;
+    this.badSince = this.goodSince = undefined;
+    this.settleUntil = now + this.settleMs;
+    return this.tier;
   }
 }
