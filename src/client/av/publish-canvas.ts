@@ -120,7 +120,7 @@ export async function publishCanvas(
       codec: 'avc1.42001f',
       width: canvas.width,
       height: canvas.height,
-      bitrate: 1_500_000,
+      bitrate: 350_000, // plenty for 320x240 at 30 fps; 1.5 Mbps was ~4x what this size needs
       framerate: 30,
       latencyMode: 'realtime',
       avc: { format: 'avc' },

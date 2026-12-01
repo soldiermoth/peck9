@@ -15,7 +15,21 @@ export interface LiveInfo { mode: 'caprid' | 'sse'; url?: string; token?: string
 
 const W = 320, H = 240;
 
-interface Remote { canvas: HTMLCanvasElement; stop: AbortController; watcher?: VideoWatcher; listener?: AudioListener; lastShown: number }
+interface Remote {
+  canvas: HTMLCanvasElement;
+  ns: string[];
+  clock: ReturnType<typeof createPlayoutClock>;
+  stop: AbortController;
+  /** The video subscription alone, so it can pause while audio keeps playing. Unset while paused. */
+  video?: AbortController;
+  watcher?: VideoWatcher;
+  listener?: AudioListener;
+  lastShown: number;
+  /** Is the cart's canvas on screen (IntersectionObserver)? Assumed yes until the observer says otherwise. */
+  onScreen: boolean;
+  /** Whether their video was showing when it paused, so the cart keeps its last frame instead of their initial. */
+  liveAtPause: boolean;
+}
 
 export class VideoRoom {
   joined = false;
@@ -36,6 +50,7 @@ export class VideoRoom {
   private live?: LiveInfo;
   private wanted: string[] = [];
   private transport = withWebSocketFallback();
+  private visibility?: IntersectionObserver;
 
   constructor(private me: string, private fetchLive: () => Promise<LiveInfo>) {}
 
@@ -55,7 +70,52 @@ export class VideoRoom {
   isLive(playerId: string) {
     if (playerId === this.me) return this.joined && this.camOn;
     const r = this.remotes.get(playerId);
-    return !!r && Date.now() - r.lastShown < 2500;
+    if (!r) return false;
+    if (!r.video) return r.liveAtPause;
+    return Date.now() - r.lastShown < 2500;
+  }
+
+  /**
+   * Video nobody can see is unsubscribed, not just hidden: the relay stops sending it and, once no one watches, the
+   * sender stops encoding it. Audio keeps playing. Paused while the tab is in the background or the cart is off screen.
+   */
+  private wantsVideo(r: Remote) {
+    return this.joined && document.visibilityState === 'visible' && r.onScreen;
+  }
+
+  private syncVideo(id: string) {
+    const r = this.remotes.get(id);
+    if (!r || r.stop.signal.aborted) return;
+    const want = this.wantsVideo(r);
+    if (want && !r.video) this.startVideo(id, r);
+    else if (!want && r.video) this.pauseVideo(r);
+  }
+
+  private syncAllVideo = () => { for (const id of this.remotes.keys()) this.syncVideo(id); };
+
+  private pauseVideo(r: Remote) {
+    r.liveAtPause = Date.now() - r.lastShown < 2500;
+    r.video?.abort();
+    r.video = undefined;
+    r.watcher?.stop();
+    r.watcher = undefined;
+  }
+
+  private startVideo(id: string, r: Remote) {
+    if (!this.subscriber) return;
+    const video = new AbortController();
+    r.video = video;
+    // Keep showing their last frame for a moment while the new subscription reaches its first keyframe.
+    if (r.liveAtPause) r.lastShown = Date.now();
+    let wasLive = r.liveAtPause;
+    // Waits (as long as it takes) for that person to turn their camera on.
+    watchVideo(this.subscriber, r.ns, r.canvas, {
+      clock: r.clock, signal: video.signal,
+      onShown: () => { r.lastShown = Date.now(); if (!wasLive) { wasLive = true; this.onChange(); } },
+    }).then((w) => {
+      if (video.signal.aborted || r.video !== video) w.stop();
+      else r.watcher = w;
+    }).catch((e) => { if (!video.signal.aborted) console.warn('[video] watch', id, e); });
   }
 
   private token = async () => (this.live = await this.fetchLive()).token;
@@ -112,6 +172,13 @@ export class VideoRoom {
         url: this.live.url, getToken: this.token, createTransport: this.transport, signal,
       });
       this.joined = true;
+      // Pause video that can't be seen: a background tab, or a cart scrolled (or swapped) off screen.
+      document.addEventListener('visibilitychange', this.syncAllVideo, { signal });
+      this.visibility = new IntersectionObserver((entries) => {
+        for (const e of entries) {
+          for (const [id, r] of this.remotes) if (r.canvas === e.target) { r.onScreen = e.isIntersecting; this.syncVideo(id); }
+        }
+      }, { rootMargin: '100px' }); // resume just before a cart scrolls into view
       for (const id of this.wanted) this.watch(id);
     } catch (e: any) {
       console.warn('[video] join failed', e);
@@ -133,18 +200,19 @@ export class VideoRoom {
   private async watch(id: string) {
     if (this.remotes.has(id) || !this.subscriber || !this.context || !this.live?.cams) return;
     const stop = new AbortController();
-    const r: Remote = { canvas: this.canvasFor(id), stop, lastShown: 0 };
-    this.remotes.set(id, r);
     const ns = [...this.live.cams, id];
     const clock = createPlayoutClock(); // one clock per person keeps their lips and voice in sync
-    stop.signal.addEventListener('abort', () => { r.watcher?.stop(); r.listener?.stop(); });
+    const r: Remote = { canvas: this.canvasFor(id), ns, clock, stop, lastShown: 0, onScreen: true, liveAtPause: false };
+    this.remotes.set(id, r);
+    stop.signal.addEventListener('abort', () => {
+      this.pauseVideo(r); r.listener?.stop();
+      this.visibility?.unobserve(r.canvas);
+    });
     const sub = this.subscriber, context = this.context;
+    this.syncVideo(id);
+    this.visibility?.observe(r.canvas); // reports at once, which pauses a canvas that's off screen
     let wasLive = false;
-    // Both wait (as long as it takes) for that person to turn their camera on.
-    watchVideo(sub, ns, r.canvas, {
-      clock, signal: stop.signal,
-      onShown: () => { r.lastShown = Date.now(); if (!wasLive) { wasLive = true; this.onChange(); } },
-    }).then((w) => (r.watcher = w)).catch((e) => { if (!stop.signal.aborted) console.warn('[video] watch', id, e); });
+    // Waits (as long as it takes) for that person to turn their microphone on.
     whenRunning(context)
       .then(() => listenAudio(sub, ns, { context, clock, echoCancellation: true, signal: stop.signal }))
       .then((l) => (r.listener = l))
@@ -169,6 +237,8 @@ export class VideoRoom {
     this.stop.abort(new Error('left'));
     for (const r of this.remotes.values()) r.stop.abort();
     this.remotes.clear();
+    this.visibility?.disconnect();
+    this.visibility = undefined;
     this.subscriber?.close();
     this.subscriber = undefined;
     this.mic?.close();
